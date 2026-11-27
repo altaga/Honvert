@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "Uma figurinha com som é feita a partir de um vídeo. Escolha um vídeo ou um GIF.",
   "opt.outline": "Contorno branco",
   "info.sticker.outline": "Uma borda branca de 8 px que segue a forma do desenho, como recomenda o guia de figurinhas do WhatsApp, para a figurinha se destacar em conversas claras, escuras ou com papel de parede. Só aparece onde o fundo é transparente.",
+  "info.close": "Fechar",
 };

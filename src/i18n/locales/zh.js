@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "有声贴纸需要用视频制作。请选择视频或 GIF。",
   "opt.outline": "白色描边",
   "info.sticker.outline": "沿图案轮廓的 8 px 白色描边，这是 WhatsApp 贴纸指南的建议，让贴纸在浅色、深色或有图案的聊天背景上都醒目。只在背景透明的地方显示。",
+  "info.close": "关闭",
 };

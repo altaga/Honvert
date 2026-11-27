@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "Un sticker avec son se fait à partir d'une vidéo. Choisissez une vidéo ou un GIF.",
   "opt.outline": "Contour blanc",
   "info.sticker.outline": "Un contour blanc de 8 px qui suit la forme du dessin, comme le recommande le guide des stickers de WhatsApp, pour que le sticker ressorte sur les discussions claires, sombres ou à motifs. Il n'apparaît que là où le fond est transparent.",
+  "info.close": "Fermer",
 };

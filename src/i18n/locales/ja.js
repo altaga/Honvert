@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "音付きステッカーは動画から作ります。動画か GIF を選んでください。",
   "opt.outline": "白いふち",
   "info.sticker.outline": "絵柄の形に沿った 8 px の白いふち。WhatsApp のステッカーガイドの推奨どおりで、明るい・暗い・柄のあるチャットでも目立ちます。背景が透明な部分にだけ表示されます。",
+  "info.close": "閉じる",
 };

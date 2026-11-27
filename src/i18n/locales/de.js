@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "Ein Sticker mit Ton entsteht aus einem Video. Wähle ein Video oder ein GIF.",
   "opt.outline": "Weißer Rand",
   "info.sticker.outline": "Ein 8 px breiter weißer Rand entlang der Form des Motivs, wie es WhatsApps Sticker-Leitfaden empfiehlt, damit der Sticker auf hellen, dunklen und gemusterten Chats hervorsticht. Er erscheint nur dort, wo der Hintergrund transparent ist.",
+  "info.close": "Schließen",
 };

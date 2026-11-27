@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Image, PixelRatio, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Modal, PixelRatio, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -149,21 +149,28 @@ export function FieldLabel({ label, info }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   if (!info) return <Mono>{label}</Mono>;
+  const close = () => setOpen(false);
   return (
-    <View style={styles.fieldLabel}>
-      <View style={styles.fieldLabelRow}>
-        <Mono>{label}</Mono>
-        <Tappable
-          label={`${t("info.about")} ${label}`}
-          state={{ expanded: open }}
-          onPress={() => setOpen((value) => !value)}
-          innerStyle={styles.infoButton}
-          pressedStyle={{ opacity: 0.6 }}
-        >
-          <Ionicons name={open ? "information-circle" : "information-circle-outline"} size={20} color={colors.accent} />
-        </Tappable>
-      </View>
-      {open ? <Text style={styles.infoText}>{info}</Text> : null}
+    <View style={styles.fieldLabelRow}>
+      <Mono>{label}</Mono>
+      <Tappable
+        label={`${t("info.about")} ${label}`}
+        state={{ expanded: open }}
+        onPress={() => setOpen(true)}
+        innerStyle={styles.infoButton}
+        pressedStyle={{ opacity: 0.6 }}
+      >
+        <Ionicons name="information-circle-outline" size={20} color={colors.accent} />
+      </Tappable>
+      {/* The explanation floats over the screen; any tap, or Back, closes it. */}
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
+        <Pressable style={styles.infoScrim} onPress={close} accessibilityRole="button" accessibilityLabel={t("info.close")}>
+          <View style={styles.infoCard}>
+            <Mono color={colors.accent}>{label}</Mono>
+            <Text style={styles.infoText}>{info}</Text>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -428,11 +435,19 @@ const MIN_TOUCH = 48;
 const TOUCH_PAD = (MIN_TOUCH - 20) / 2;
 
 const styles = StyleSheet.create({
-  fieldLabel: { gap: space.xs },
   fieldLabelRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   // 48 dp touch target (Android's minimum) around a 20 dp icon, without pushing the label away.
   infoButton: { padding: TOUCH_PAD, margin: -TOUCH_PAD },
-  infoText: { ...type.small },
+  infoText: { ...type.body, color: colors.text },
+  infoScrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: "center", padding: space.xl },
+  infoCard: {
+    gap: space.md,
+    padding: space.xl,
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius,
+  },
   flex: { flex: 1 },
   rowAction: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
   noCase: { letterSpacing: 0, textTransform: "none", fontSize: 16 },

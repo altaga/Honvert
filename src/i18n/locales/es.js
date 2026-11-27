@@ -271,4 +271,5 @@ export default {
   "error.stickerNeedsVideo": "Un sticker con sonido se hace a partir de un video. Elige un video o un GIF.",
   "opt.outline": "Contorno blanco",
   "info.sticker.outline": "Un borde blanco de 8 px que sigue la forma del dibujo, como recomienda la guía de stickers de WhatsApp, para que el sticker resalte en chats claros, oscuros o con fondo de imagen. Solo se ve donde el fondo es transparente.",
+  "info.close": "Cerrar",
 };
