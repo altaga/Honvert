@@ -311,6 +311,7 @@ export default {
   "info.sticker.textColor": "La couleur des lettres. Le bord autour est noir ou blanc, selon ce qui se lit le mieux.",
   "info.sticker.textFont": "La police du texte, parmi celles de votre téléphone.",
   "packs.title": "Mes packs de stickers",
+  "packs.howTo": "WhatsApp accepte des packs de 3 à 30 stickers, tous fixes ou tous animés. Quand un pack atteint 3 stickers, Honvert ouvre WhatsApp pour l’ajouter, et « Ajouter à WhatsApp » apparaît aussi dans Mes packs de stickers. Les packs déjà dans WhatsApp se mettent à jour d’eux-mêmes.",
   "packs.empty": "Aucun pack pour l’instant. Créez des stickers pour WhatsApp et enregistrez-les comme pack.",
   "packs.count": "Stickers : {count}",
   "packs.animated": "Animé",

@@ -311,6 +311,7 @@ export default {
   "info.sticker.textColor": "文字の色。まわりのフチは読みやすいほうの黒か白になります。",
   "info.sticker.textFont": "テキストの書体。スマホに入っているフォントから選びます。",
   "packs.title": "マイステッカーパック",
+  "packs.howTo": "WhatsApp が受け付けるのは 3〜30 枚のパックで、すべて静止画かすべてアニメーションです。パックが 3 枚になると Honvert が WhatsApp を開いて追加し、マイステッカーパックにも「WhatsApp に追加」が表示されます。WhatsApp に追加済みのパックは自動で更新されます。",
   "packs.empty": "まだパックがありません。WhatsApp 用のステッカーを作って、パックとして保存してください。",
   "packs.count": "ステッカー：{count}",
   "packs.animated": "アニメーション",

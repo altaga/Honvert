@@ -311,6 +311,7 @@ export default {
   "info.sticker.textColor": "A cor das letras. A borda em volta é preta ou branca, a que for mais legível.",
   "info.sticker.textFont": "O tipo de letra do texto, das fontes do seu celular.",
   "packs.title": "Meus pacotes de figurinhas",
+  "packs.howTo": "O WhatsApp aceita pacotes de 3 a 30 figurinhas, todas estáticas ou todas animadas. Quando um pacote chega a 3 figurinhas, o Honvert abre o WhatsApp para adicioná-lo, e “Adicionar ao WhatsApp” também aparece em Meus pacotes de figurinhas. Pacotes que já estão no WhatsApp se atualizam sozinhos.",
   "packs.empty": "Ainda não há pacotes. Crie figurinhas para o WhatsApp e salve-as como pacote.",
   "packs.count": "Figurinhas: {count}",
   "packs.animated": "Animado",

@@ -69,6 +69,8 @@ export default function Packs() {
 
       <ScrollView contentContainerStyle={styles.content}>
         {message ? <Notice tone={message.failed ? "danger" : "success"}>{message.text}</Notice> : null}
+        <Text style={type.small}>{t("packs.howTo")}</Text>
+        {!apps.whatsapp && !apps.whatsappBusiness ? <Notice>{t("sticker.whatsappMissing")}</Notice> : null}
         {!packs.length ? <Text style={type.small}>{t("packs.empty")}</Text> : null}
 
         {packs.map((pack) => {

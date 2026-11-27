@@ -94,6 +94,7 @@ export function StickerActions({ outputs, target, emojis, packName, onMessage })
     const fits = packs.filter((pack) => pack.animated === set.animated && pack.stickers.length + set.paths.length <= PACK_MAX);
     return (
       <View style={styles.actions}>
+        <Text style={type.small}>{t("packs.howTo")}</Text>
         <Button
           label={t("sticker.saveNew")}
           icon="add-circle-outline"

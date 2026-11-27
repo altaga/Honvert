@@ -311,6 +311,7 @@ export default {
   "info.sticker.textColor": "Die Farbe der Buchstaben. Der Rand darum ist schwarz oder weiß, je nachdem, was besser lesbar ist.",
   "info.sticker.textFont": "Die Schriftart des Texts, aus den Schriften deines Handys.",
   "packs.title": "Meine Sticker-Pakete",
+  "packs.howTo": "WhatsApp nimmt Pakete mit 3 bis 30 Stickern an, alle statisch oder alle animiert. Sobald ein Paket 3 Sticker hat, öffnet Honvert WhatsApp zum Hinzufügen, und „Zu WhatsApp hinzufügen“ erscheint auch unter Meine Sticker-Pakete. Pakete, die schon in WhatsApp sind, aktualisieren sich von selbst.",
   "packs.empty": "Noch keine Pakete. Erstelle Sticker für WhatsApp und speichere sie als Paket.",
   "packs.count": "Sticker: {count}",
   "packs.animated": "Animiert",

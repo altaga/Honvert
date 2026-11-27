@@ -311,6 +311,7 @@ export default {
   "info.sticker.textColor": "字母的颜色。周围的描边是黑色或白色，取更易读的一种。",
   "info.sticker.textFont": "文字的字体，来自手机自带的字体。",
   "packs.title": "我的贴纸包",
+  "packs.howTo": "WhatsApp 接受 3 到 30 张贴纸的贴纸包，必须全是静态或全是动态。贴纸包达到 3 张时，Honvert 会打开 WhatsApp 来添加它，“我的贴纸包”中也会出现“添加到 WhatsApp”。已在 WhatsApp 中的贴纸包会自动更新。",
   "packs.empty": "还没有贴纸包。为 WhatsApp 制作贴纸并保存为贴纸包。",
   "packs.count": "贴纸：{count}",
   "packs.animated": "动态",
