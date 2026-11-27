@@ -1,4 +1,4 @@
-import { requireNativeModule } from "expo";
+import { requireNativeModule, requireNativeView } from "expo";
 
 // Local-only native engine. See android/src/main/java/.../HonvertEngineModule.kt
 const Native = requireNativeModule("HonvertEngine");
@@ -46,8 +46,22 @@ export const openFile = (path, mime) => Native.openFile(path, mime);
 export const stickerStill = (pngPath, outPath, maxBytes) => Native.stickerStill(pngPath, outPath, maxBytes);
 export const stickerAnimated = (frameDir, outPath, frameMs, maxBytes, size) =>
   Native.stickerAnimated(frameDir, outPath, frameMs, maxBytes, size);
+// mode "plain" (one plain colour only) or "subject" (also the bundled subject model). Resolves "cut",
+// "transparent", "notPlain" or "noSubject".
+export const stickerCutBackground = (pngPath, mode = "plain") => Native.stickerCutBackground(pngPath, mode);
+export const stickerTextLayer = (outPath, text, position, color, font) =>
+  Native.stickerTextLayer(outPath, text, position, color, font);
 export const stickerApps = () => Native.stickerApps();
-export const stickerAddToWhatsApp = (name, paths, emojis, animated) => Native.stickerAddToWhatsApp(name, paths, emojis, animated);
+// Sticker packs kept in the app: { id, name, animated, version, tray, stickers: [{ file, path, emojis }], inWhatsApp }.
+export const stickerPacks = () => Native.stickerPacks();
+export const stickerPackCreate = (name, paths, emojis, animated) => Native.stickerPackCreate(name, paths, emojis, animated);
+export const stickerPackAdd = (id, paths, emojis, animated) => Native.stickerPackAdd(id, paths, emojis, animated);
+export const stickerPackRemove = (id, file) => Native.stickerPackRemove(id, file);
+export const stickerPackRename = (id, name) => Native.stickerPackRename(id, name);
+export const stickerPackMove = (id, file, delta) => Native.stickerPackMove(id, file, delta);
+export const stickerPackTray = (id, file) => Native.stickerPackTray(id, file);
+export const stickerPackDelete = (id) => Native.stickerPackDelete(id);
+export const stickerPackToWhatsApp = (id) => Native.stickerPackToWhatsApp(id);
 export const stickerSendToTelegram = (paths, emojis) => Native.stickerSendToTelegram(paths, emojis);
 
 // PDF passwords (see PdfSecurity.kt). A wrong password rejects with "wrong password".
@@ -56,3 +70,6 @@ export const pdfUnlock = (inPath, outPath, password) => Native.pdfUnlock(inPath,
 
 export const onStart =(listener) => Native.addListener("onStart", listener);
 export const onProgress = (listener) => Native.addListener("onProgress", listener);
+
+// The sticker editor canvas (StickerEditorView.kt). Its ref has undo(), redo() and save(path).
+export const StickerEditorCanvas = requireNativeView("HonvertEngine");

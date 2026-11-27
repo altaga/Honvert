@@ -2,8 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -37,6 +37,7 @@ import { openFile, saveToDevice, saveToFolder, videoFrame } from "../../../modul
 import { BITRATE_AUDIO, estimateBytes, probeFile } from "../../engine/media";
 import { CATEGORIES, PDF_MODES, formatTime, parseTime } from "../../engine/options";
 import { pick, takeRestoredPick } from "../../engine/picker";
+import { startEdit, takeEdit } from "../../engine/editor";
 import { parseEmojis } from "../../engine/sticker";
 import { useT } from "../../i18n";
 
@@ -183,6 +184,23 @@ function Converter({ kind, category }) {
     setStatus("idle");
     setSaving(null);
   }
+
+  // Back from the sticker editor: the edited picture takes the picked file's place.
+  useFocusEffect(
+    useCallback(() => {
+      const edited = takeEdit();
+      if (!edited) return;
+      setFiles([edited]);
+      setOptions((previous) => ({ ...previous, cropRect: null }));
+      setResult(null);
+      setMessage("");
+      setStatus("idle");
+      setSaving(null);
+    }, []),
+  );
+  // One still picture can be touched up in the sticker editor before it becomes a sticker.
+  const editable =
+    sticker && options.target !== "sound" && files.length === 1 && /^image\//.test(files[0].mime) && files[0].mime !== "image/gif";
 
   function buzz(type) {
     if (prefs.haptics) Haptics.notificationAsync(type);
@@ -412,6 +430,21 @@ function Converter({ kind, category }) {
             disabled={busy}
             onPress={pickFiles}
           />
+          {editable ? (
+            <Button
+              variant="ghost"
+              label={t("editor.open")}
+              icon="brush-outline"
+              disabled={busy}
+              onPress={() => {
+                startEdit(files[0]);
+                router.push("/sticker-editor");
+              }}
+            />
+          ) : null}
+          {sticker ? (
+            <Button variant="ghost" label={t("packs.title")} icon="albums-outline" onPress={() => router.push("/packs")} />
+          ) : null}
         </Reveal>
 
         {second && (

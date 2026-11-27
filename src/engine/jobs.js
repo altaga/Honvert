@@ -16,7 +16,9 @@ import {
   pdfProtect,
   pdfUnlock,
   stickerAnimated,
+  stickerCutBackground,
   stickerStill,
+  stickerTextLayer,
 } from "../../modules/honvert-engine";
 import {
   FFMPEG_IMAGE_CODECS,
@@ -323,8 +325,45 @@ async function runSticker(files, options, ctx) {
     source = prepared.path;
     info = prepared.info;
   }
+  // A plain background (the grey behind a sticker printout, a product photo) becomes transparent, so the art
+  // gets a clean outline. Pictures only; the picture is first brought to at most 1024 px to keep it quick.
+  let note = null;
+  // "plain" clears a single-colour background; "subject" also finds the subject of a busier picture (a bundled
+  // model, SubjectCutter.kt). Older saved settings said true / false.
+  const removeBg = options.removeBg === true ? "plain" : options.removeBg === false ? "off" : options.removeBg;
+  if (still && removeBg && removeBg !== "off" && options.target !== "sound") {
+    const flat = `${WORK_DIR}cut-${unique()}.png`;
+    await runAttempts(
+      [["-y", "-i", source, "-vf", "scale='min(1024\\,iw)':'min(1024\\,ih)':force_original_aspect_ratio=decrease,format=rgba", "-frames:v", "1", flat]],
+      { onFraction: () => {}, control: ctx.control },
+    );
+    const outcome = await stickerCutBackground(flat, removeBg);
+    if (outcome === "cut") {
+      source = flat;
+      info = await probeFile(flat);
+    } else if (outcome === "notPlain") {
+      note = "sticker.bgNotPlain";
+    } else if (outcome === "noSubject") {
+      note = "sticker.noSubject";
+    }
+  }
   const crop = cropFor(options.cropRect, options.ratio, info.width, info.height);
-  const shape = { fit: options.fit, margin: options.margin, crop, outline: options.outline };
+  const shape = {
+    fit: options.fit,
+    margin: options.margin,
+    crop,
+    outline: options.outline,
+    outlineColor: options.outlineColor,
+    shadow: options.shadow,
+    shape: options.shape,
+    overlay: null,
+  };
+  // Words or emoji on the sticker: a transparent layer drawn by Android, laid on top by FFmpeg.
+  const caption = String(options.text ?? "").trim();
+  if (caption && options.target !== "sound") {
+    shape.overlay = `${WORK_DIR}text-${unique()}.png`;
+    await stickerTextLayer(shape.overlay, caption, options.textPosition, options.textColor, options.textFont);
+  }
   const reference = options.reference?.path ?? null;
 
   if (options.target === "sound") {
@@ -370,12 +409,12 @@ async function runSticker(files, options, ctx) {
     if (options.target === "telegram" && (await sizeOf(frame)) <= LIMITS.telegram.stillBytes) {
       const output = outputPath(input, "png");
       await FileSystem.moveAsync({ from: toUri(frame), to: toUri(output) });
-      return { outputs: [{ path: output, mime: MIME.png, sticker: { target: "telegram", animated: false } }], note: null };
+      return { outputs: [{ path: output, mime: MIME.png, sticker: { target: "telegram", animated: false } }], note };
     }
     const limit = options.target === "telegram" ? LIMITS.telegram.stillBytes : LIMITS.whatsapp.stillBytes;
     const output = outputPath(input, "webp");
     await encodeSticker(() => stickerStill(frame, output, limit));
-    return { outputs: [{ path: output, mime: MIME.webp, sticker: { target: options.target, animated: false } }], note: null };
+    return { outputs: [{ path: output, mime: MIME.webp, sticker: { target: options.target, animated: false } }], note };
   }
 
   // Animated WhatsApp sticker: PNG frames from FFmpeg, then Android encodes each one and Honvert joins them.
@@ -816,6 +855,37 @@ export async function runConversion(category, files, options, { onProgress, cont
       throw new EngineError("error.unknownMode");
   }
 }
+
+// The sticker editor's pictures live here, outside the work folder that every conversion empties.
+export const EDIT_DIR = `${cacheDir}honvert-edits/`;
+
+// Gets a picture ready for the sticker editor: decoded (HEIC, EXIF rotation), at most 1024 px, and with a plain
+// background already cleared, so the editor starts from the automatic cut. Returns { original, source }: the
+// restore brush paints back from `original`. Earlier edits are deleted, except the picture being edited.
+export async function prepareStickerEdit(file) {
+  await FileSystem.makeDirectoryAsync(toUri(EDIT_DIR), { intermediates: true }).catch(() => {});
+  await FileSystem.makeDirectoryAsync(toUri(WORK_DIR), { intermediates: true }).catch(() => {});
+  const old = await FileSystem.readDirectoryAsync(toUri(EDIT_DIR)).catch(() => []);
+  for (const name of old) {
+    if (`${EDIT_DIR}${name}` !== file.path) await FileSystem.deleteAsync(toUri(`${EDIT_DIR}${name}`), { idempotent: true }).catch(() => {});
+  }
+  const control = newControl();
+  const prepared = await prepareImage(file, control).catch(() => {
+    throw new EngineError("error.noVisual");
+  });
+  const original = `${EDIT_DIR}original-${unique()}.png`;
+  await runAttempts(
+    [["-y", "-i", prepared.path, "-vf", "scale='min(1024\\,iw)':'min(1024\\,ih)':force_original_aspect_ratio=decrease,format=rgba", "-frames:v", "1", original]],
+    { onFraction: () => {}, control },
+  );
+  const source = `${EDIT_DIR}start-${unique()}.png`;
+  await FileSystem.copyAsync({ from: toUri(original), to: toUri(source) });
+  await stickerCutBackground(source, "plain");
+  return { original, source };
+}
+
+// A new path for an edited picture.
+export const editOutputPath = () => `${EDIT_DIR}edit-${unique()}.png`;
 
 export function newControl() {
   return { cancelled: false, cancelCurrent: null };

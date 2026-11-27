@@ -1,14 +1,16 @@
 package expo.modules.honvertengine
 
 import android.content.Context
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
  * Sticker packs WhatsApp can read through [StickerProvider]. Each pack is a folder in app storage with its
- * stickers, a tray icon and a pack.json. Rules from WhatsApp's sticker docs: 3 to 30 stickers, all still or all
- * animated, 1 to 3 emoji each, at most 10 packs per app (the oldest is removed to make room).
+ * stickers, a tray icon and a pack.json. WhatsApp's rules (docs/stickers.md): 3 to 30 stickers, all still or all
+ * animated, 1 to 3 emoji each, at most 10 packs per app. Honvert keeps packs of 1 or 2 stickers too, so they can
+ * grow over time; they can only be added to WhatsApp once they reach 3.
  */
 object StickerPacks {
   const val MIN_STICKERS = 3
@@ -24,11 +26,12 @@ object StickerPacks {
     val animated: Boolean,
     val version: String,
     val stickers: List<Sticker>,
+    val trayFrom: String? = null,
   )
 
   fun root(context: Context) = File(context.filesDir, "sticker-packs").apply { mkdirs() }
 
-  private fun folder(context: Context, identifier: String) = File(root(context), identifier)
+  fun folder(context: Context, identifier: String) = File(root(context), identifier)
 
   /** Every pack, newest first. Broken folders are skipped. */
   fun all(context: Context): List<Pack> =
@@ -47,30 +50,109 @@ object StickerPacks {
     return if (allowed && file.isFile) file else null
   }
 
-  /**
-   * Makes a pack from finished sticker files (all WebP, all still or all animated). [emojis] holds 1 to 3 emoji
-   * for every sticker. Returns the new pack.
-   */
+  private fun cleanEmojis(emojis: List<String>) =
+    emojis.map { it.trim() }.filter { it.isNotEmpty() }.take(3).ifEmpty { listOf("😀") }
+
+  /** A new pack from finished stickers (all WebP, all still or all animated). Throws "too many packs" at 10. */
   fun create(context: Context, name: String, stickerPaths: List<String>, emojis: List<String>, animated: Boolean): Pack {
-    require(stickerPaths.size in MIN_STICKERS..MAX_STICKERS) { "pack size" }
-    val clean = emojis.map { it.trim() }.filter { it.isNotEmpty() }.take(3).ifEmpty { listOf("😀") }
+    require(stickerPaths.size in 1..MAX_STICKERS) { "pack size" }
+    if (all(context).size >= MAX_PACKS) throw IllegalStateException("too many packs")
     val identifier = "honvert_${System.currentTimeMillis()}"
-    val dir = folder(context, identifier).apply { mkdirs() }
-    val stickers = stickerPaths.mapIndexed { index, path ->
-      val fileName = "${index + 1}.webp"
-      File(path).copyTo(File(dir, fileName), overwrite = true)
-      Sticker(fileName, clean)
-    }
-    StickerEncoder.trayIcon(File(dir, stickers.first().file).path, File(dir, TRAY_FILE).path)
-    val pack = Pack(identifier, name.trim().take(128).ifEmpty { "Honvert" }, animated, "1", stickers)
-    File(dir, "pack.json").writeText(toJson(pack).toString())
-    trim(context)
-    return pack
+    folder(context, identifier).mkdirs()
+    val pack = Pack(identifier, name.trim().take(128).ifEmpty { "Honvert" }, animated, "1", emptyList())
+    return add(context, pack, stickerPaths, emojis)
   }
 
-  // WhatsApp shows at most 10 packs from one app: drop the oldest beyond that.
-  private fun trim(context: Context) {
-    all(context).drop(MAX_PACKS).forEach { folder(context, it.identifier).deleteRecursively() }
+  /** Adds stickers to the end of a pack. Throws "full" past 30 and "mixed" when still and animated would mix. */
+  fun addTo(context: Context, identifier: String, stickerPaths: List<String>, emojis: List<String>, animated: Boolean): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    if (pack.animated != animated) throw IllegalStateException("mixed")
+    if (pack.stickers.size + stickerPaths.size > MAX_STICKERS) throw IllegalStateException("full")
+    return add(context, pack, stickerPaths, emojis)
+  }
+
+  private fun add(context: Context, pack: Pack, stickerPaths: List<String>, emojis: List<String>): Pack {
+    val dir = folder(context, pack.identifier)
+    var next = (pack.stickers.mapNotNull { it.file.substringBefore('.').toIntOrNull() }.maxOrNull() ?: 0) + 1
+    val added = stickerPaths.map { path ->
+      val fileName = "${next++}.webp"
+      File(path).copyTo(File(dir, fileName), overwrite = true)
+      Sticker(fileName, cleanEmojis(emojis))
+    }
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), pack.stickers + added, pack.trayFrom))
+  }
+
+  fun remove(context: Context, identifier: String, fileName: String): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    val left = pack.stickers.filter { it.file != fileName }
+    if (left.isEmpty()) throw IllegalStateException("last sticker")
+    File(folder(context, identifier), fileName).delete()
+    val trayFrom = pack.trayFrom.takeIf { it != fileName }
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), left, trayFrom))
+  }
+
+  fun rename(context: Context, identifier: String, name: String): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    val clean = name.trim().take(128).ifEmpty { pack.name }
+    return save(context, Pack(pack.identifier, clean, pack.animated, bump(pack.version), pack.stickers, pack.trayFrom))
+  }
+
+  /** Moves a sticker [delta] places (-1 left, +1 right). The order is the order WhatsApp shows. */
+  fun move(context: Context, identifier: String, fileName: String, delta: Int): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    val list = pack.stickers.toMutableList()
+    val from = list.indexOfFirst { it.file == fileName }
+    if (from < 0) throw IllegalArgumentException("no sticker")
+    val to = (from + delta).coerceIn(0, list.size - 1)
+    list.add(to, list.removeAt(from))
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), list, pack.trayFrom))
+  }
+
+  /** Makes the pack's icon from one of its stickers. */
+  fun setTray(context: Context, identifier: String, fileName: String): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    if (pack.stickers.none { it.file == fileName }) throw IllegalArgumentException("no sticker")
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), pack.stickers, fileName))
+  }
+
+  fun delete(context: Context, identifier: String) {
+    if (safeId(identifier)) folder(context, identifier).deleteRecursively()
+  }
+
+  /**
+   * Whether WhatsApp (or WhatsApp Business) already has the pack, through WhatsApp's own check. Null when
+   * WhatsApp is missing or too old to answer.
+   */
+  fun inWhatsApp(context: Context, identifier: String): Boolean? {
+    var answered = false
+    for (provider in listOf("com.whatsapp.provider.sticker_whitelist_check", "com.whatsapp.w4b.provider.sticker_whitelist_check")) {
+      val uri = Uri.Builder().scheme("content").authority(provider).appendPath("is_whitelisted")
+        .appendQueryParameter("authority", StickerProvider.authority(context.packageName))
+        .appendQueryParameter("identifier", identifier)
+        .build()
+      try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+          if (cursor.moveToFirst()) {
+            answered = true
+            if (cursor.getInt(cursor.getColumnIndexOrThrow("result")) == 1) return true
+          }
+        }
+      } catch (error: Exception) {
+        // That WhatsApp is not installed.
+      }
+    }
+    return if (answered) false else null
+  }
+
+  // WhatsApp re-reads a pack when this number changes.
+  private fun bump(version: String) = ((version.toIntOrNull() ?: 0) + 1).toString()
+
+  private fun save(context: Context, pack: Pack): Pack {
+    val dir = folder(context, pack.identifier)
+    val trayFile = pack.trayFrom ?: pack.stickers.first().file
+    StickerEncoder.trayIcon(File(dir, trayFile).path, File(dir, TRAY_FILE).path)
+    File(dir, "pack.json").writeText(toJson(pack).toString())
+    return pack
   }
 
   // Identifiers are made here, but they also arrive in URIs from other apps: allow only the safe characters.
@@ -81,6 +163,7 @@ object StickerPacks {
     .put("name", pack.name)
     .put("animated", pack.animated)
     .put("version", pack.version)
+    .put("trayFrom", pack.trayFrom ?: JSONObject.NULL)
     .put(
       "stickers",
       JSONArray(pack.stickers.map { JSONObject().put("file", it.file).put("emojis", JSONArray(it.emojis)) }),
@@ -99,6 +182,7 @@ object StickerPacks {
         val emojis = item.getJSONArray("emojis")
         Sticker(item.getString("file"), (0 until emojis.length()).map { emojis.getString(it) })
       },
+      trayFrom = json.optString("trayFrom").takeIf { it.isNotEmpty() && it != "null" },
     )
   } catch (error: Exception) {
     null

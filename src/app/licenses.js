@@ -6,7 +6,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DisclosureRow, Hairline, Mono, SectionHeader } from "../components/ui";
 import { colors, fonts, space, type } from "../core/theme";
 import { useT } from "../i18n";
-import { FFMPEG_KIT_VERSION, FFMPEG_VERSION, NOTICES } from "../legal/third-party-notices";
+import { APP_NOTICES } from "../legal/app-notices";
+import { FFMPEG_KIT_VERSION, FFMPEG_VERSION, NOTICES as FFMPEG_NOTICES } from "../legal/third-party-notices";
+
+const NOTICES = [...FFMPEG_NOTICES, ...APP_NOTICES];
 
 const logo = require("../assets/logo-mark.png");
 

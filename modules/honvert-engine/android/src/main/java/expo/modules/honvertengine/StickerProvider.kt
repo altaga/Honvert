@@ -58,7 +58,8 @@ class StickerProvider : ContentProvider() {
   override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor {
     val context = context!!
     return when (matcher.match(uri)) {
-      METADATA -> packCursor(StickerPacks.all(context))
+      // Packs still being filled (1 or 2 stickers) stay out of WhatsApp's sight: it needs at least 3.
+      METADATA -> packCursor(StickerPacks.all(context).filter { it.stickers.size >= StickerPacks.MIN_STICKERS })
       METADATA_ONE -> packCursor(listOfNotNull(StickerPacks.find(context, uri.lastPathSegment ?: "")))
       STICKERS -> MatrixCursor(STICKER_COLUMNS).apply {
         StickerPacks.find(context, uri.lastPathSegment ?: "")?.stickers?.forEach { sticker ->

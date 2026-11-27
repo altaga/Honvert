@@ -721,7 +721,10 @@ session({
   variants: [
     { name: "WhatsApp still (outline, whole picture)", check: whatsappSticker({ animated: false }) },
     { name: "fill the square", set: [["choice", "opt.fit", T("ch.fitFill")]], reset: [["choice", "opt.fit", T("ch.fitWhole")]], check: whatsappSticker({ animated: false, alpha: false }) },
-    { name: "no outline, 32 px margin", set: [["choice", "opt.outline", T("ch.off")], ["choice", "opt.margin", "32 px"]], reset: [["choice", "opt.outline", T("ch.on")], ["choice", "opt.margin", T("ch.none")]], check: whatsappSticker({ animated: false }) },
+    { name: "no outline, 32 px margin", set: [["choice", "opt.outline", T("ch.none")], ["choice", "opt.margin", "32 px"]], reset: [["choice", "opt.outline", "8 px"], ["choice", "opt.margin", T("ch.none")]], check: whatsappSticker({ animated: false }) },
+    { name: "12 px black outline", set: [["choice", "opt.outline", "12 px"], ["choice", "opt.outlineColor", T("ch.black")]], reset: [["choice", "opt.outline", "8 px"], ["choice", "opt.outlineColor", T("ch.white")]], check: whatsappSticker({ animated: false }) },
+    ...["ch.circle", "ch.rounded", "ch.heart"].map((key) => ({ name: `shape ${T(key)}`, set: [["choice", "opt.shape", T(key)]], reset: [["choice", "opt.shape", T("ch.none")]], check: whatsappSticker({ animated: false }) })),
+    { name: "shadow", set: [["choice", "opt.shadow", T("ch.on")]], reset: [["choice", "opt.shadow", T("ch.off")]], check: whatsappSticker({ animated: false }) },
     { name: "crop 1:1", set: [["choice", "opt.crop", "1:1"]], reset: [["choice", "opt.crop", T("ch.original")]], check: whatsappSticker({ animated: false, alpha: false }) },
     {
       name: "Telegram still",
@@ -772,11 +775,11 @@ session({
   files: ["photo.jpg", "photo.png", "photo.webp"],
   variants: [
     {
-      name: "pack of 3 (WhatsApp not installed on the test device)",
+      name: "pack of 3 offers to save a pack",
       outputs: 3,
       check: (out, result) => [
         ...whatsappSticker({ animated: false })(out),
-        ...(result.notes.some((note) => note.includes(T("sticker.whatsappMissing").slice(0, 20))) || result.notes.includes(T("sticker.addWhatsApp")) ? [] : ["no pack button or install notice"]),
+        ...(["sticker.saveNew", "sticker.addToPack"].every((key) => result.notes.some((note) => note.toLowerCase() === T(key).toLowerCase())) ? [] : ["no save-to-pack buttons"]),
       ],
     },
   ],

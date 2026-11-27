@@ -1,4 +1,4 @@
-import { LIMITS, OUTLINE_PX, outlineGraph, parseEmojis, soundStickerArgs, stickerFrameArgs, stickerShape, stickerSpan, telegramVideoArgs, videoKbps } from "../../src/engine/sticker";
+import { LIMITS, OUTLINE_PX, outlineGraph, outlineWidth, parseEmojis, SHAPE_NAMES, shapeFilter, soundStickerArgs, stickerFrameArgs, stickerShape, stickerSpan, telegramVideoArgs, videoKbps } from "../../src/engine/sticker";
 
 jest.mock("../../modules/honvert-engine", () => ({ probe: jest.fn(), getEncoders: jest.fn() }));
 
@@ -117,5 +117,57 @@ describe("parseEmojis", () => {
     expect(parseEmojis("")).toEqual(["😀"]);
     expect(parseEmojis("hola")).toEqual(["😀"]);
     expect(parseEmojis(null, "🔥")).toEqual(["🔥"]);
+  });
+});
+
+describe("outline, shapes, shadow and text", () => {
+  it("reads the outline as a width in pixels", () => {
+    expect(outlineWidth(true)).toBe(OUTLINE_PX);
+    expect(outlineWidth(0)).toBe(0);
+    expect(outlineWidth(12)).toBe(12);
+    expect(outlineWidth(99)).toBe(16);
+    expect(outlineWidth("x")).toBe(0);
+  });
+
+  it("grows the mask once per pixel of width, in the chosen colour", () => {
+    const graph = outlineGraph(["format=rgba"], { outline: 4, outlineColor: "black" });
+    expect(graph.match(/dilation/g)).toHaveLength(4);
+    expect(graph).toContain("lutrgb=r=0:g=0:b=0");
+    expect(graph.endsWith("[out]")).toBe(true);
+  });
+
+  it("masks the picture into each shape before the canvas pad", () => {
+    for (const shape of SHAPE_NAMES) {
+      const filters = stickerShape({ shape });
+      const mask = filters.findIndex((filter) => filter.startsWith("geq="));
+      expect(mask).toBeGreaterThan(-1);
+      expect(mask).toBeLessThan(filters.findIndex((filter) => filter.startsWith("pad=")));
+    }
+    expect(shapeFilter("none")).toBeNull();
+    expect(stickerShape({ shape: "circle", background: "black" }).some((filter) => filter.startsWith("geq="))).toBe(false);
+  });
+
+  it("leaves room for the shadow and draws it under the art", () => {
+    const plain = stickerShape({});
+    const shaded = stickerShape({ shadow: true });
+    expect(shaded.join()).not.toEqual(plain.join());
+    const graph = outlineGraph(["format=rgba"], { outline: 0, shadow: true });
+    expect(graph).toContain("gblur");
+    expect(graph).toContain("[under][top]overlay");
+  });
+
+  it("lays the text layer on top as a second input", () => {
+    const args = stickerFrameArgs({ input: "a.png", output: "f.png", still: true, overlay: "t.png" });
+    expect(args.filter((arg) => arg === "-i")).toHaveLength(2);
+    expect(valueAfter(args, "-filter_complex")).toContain("[pre][1:v]overlay=0:0");
+    const video = telegramVideoArgs({ input: "a.mp4", output: "s.webm", spanMs: 3000, kbps: 500, outline: 8, overlay: "t.png" });
+    expect(valueAfter(video, "-filter_complex")).toContain("dilation");
+    expect(valueAfter(video, "-filter_complex")).toContain("[1:v]overlay");
+  });
+
+  it("keeps a plain -vf chain when nothing is added", () => {
+    const args = stickerFrameArgs({ input: "a.png", output: "f.png", still: true });
+    expect(args).toContain("-vf");
+    expect(args).not.toContain("-filter_complex");
   });
 });

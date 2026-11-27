@@ -15,6 +15,7 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -29,6 +30,29 @@ class HonvertEngineModule : Module() {
   // The "Add to WhatsApp" call waiting for WhatsApp's answer.
   private var pendingStickerPack: Promise? = null
 
+  // A pack as the app shows it: files as paths, plus whether WhatsApp already has it.
+  private fun packMap(context: android.content.Context, pack: StickerPacks.Pack): Map<String, Any?> {
+    val folder = StickerPacks.folder(context, pack.identifier)
+    return mapOf(
+      "id" to pack.identifier,
+      "name" to pack.name,
+      "animated" to pack.animated,
+      "version" to pack.version,
+      "tray" to File(folder, StickerPacks.TRAY_FILE).path,
+      "stickers" to pack.stickers.map { mapOf("file" to it.file, "path" to File(folder, it.file).path, "emojis" to it.emojis) },
+      "inWhatsApp" to (if (pack.stickers.size >= StickerPacks.MIN_STICKERS) StickerPacks.inWhatsApp(context, pack.identifier) else false),
+    )
+  }
+
+  // The picture at the subject model's input size.
+  private fun subjectInput(bitmap: Bitmap): IntArray {
+    val small = Bitmap.createScaledBitmap(bitmap, SubjectCutter.SIDE, SubjectCutter.SIDE, true)
+    val pixels = IntArray(SubjectCutter.SIDE * SubjectCutter.SIDE)
+    small.getPixels(pixels, 0, SubjectCutter.SIDE, 0, 0, SubjectCutter.SIDE, SubjectCutter.SIDE)
+    if (small !== bitmap) small.recycle()
+    return pixels
+  }
+
   private companion object {
     const val ADD_STICKER_PACK = 4202
     // Grinning face, the emoji used when the user gave none.
@@ -39,6 +63,23 @@ class HonvertEngineModule : Module() {
     Name("HonvertEngine")
 
     Events("onStart", "onProgress")
+
+    // The sticker editor's canvas (StickerEditorView.kt): erase, restore and draw with a finger, undo and redo.
+    View(StickerEditorView::class) {
+      Events("onHistory")
+      Prop("source") { view: StickerEditorView, path: String -> view.sourcePath = path }
+      Prop("original") { view: StickerEditorView, path: String? -> view.originalPath = path }
+      OnViewDidUpdateProps { view: StickerEditorView -> view.reload() }
+      Prop("tool") { view: StickerEditorView, tool: String -> view.tool = tool }
+      Prop("brush") { view: StickerEditorView, size: Double -> view.brushDp = size.toFloat() }
+      Prop("color") { view: StickerEditorView, color: String -> view.color = Color.parseColor(color) }
+      AsyncFunction("undo") { view: StickerEditorView -> view.undo() }.runOnQueue(Queues.MAIN)
+      AsyncFunction("redo") { view: StickerEditorView -> view.redo() }.runOnQueue(Queues.MAIN)
+      AsyncFunction("save") { view: StickerEditorView, path: String -> view.save(path) }.runOnQueue(Queues.MAIN)
+      // Cuts the main subject out of the original picture, as one step that can be undone. False: none found.
+      AsyncFunction("cutSubject") { view: StickerEditorView -> view.cutSubject() }
+      OnViewDestroys { view: StickerEditorView -> view.release() }
+    }
 
     // Runs an FFmpeg command. Resolves when the process finishes or is cancelled.
     // durationMs is the expected output length, used for the notification percentage.
@@ -330,6 +371,45 @@ class HonvertEngineModule : Module() {
       mapOf("bytes" to result.bytes, "quality" to result.quality, "frames" to result.frames, "frameMs" to result.frameMs)
     }
 
+    // Makes the background transparent in place. mode "plain": only a plain, single-colour background
+    // (BackgroundCutter.kt). mode "subject": a plain background the same way, anything else with the bundled
+    // subject model (SubjectCutter.kt). Resolves "cut", or leaves the file as it was and resolves "transparent"
+    // (nothing to clear), "notPlain" (plain mode, busy background) or "noSubject" (no clear subject found).
+    AsyncFunction("stickerCutBackground") { pngPath: String, mode: String? ->
+      val context = appContext.reactContext ?: throw IllegalStateException("React context unavailable")
+      val source = BitmapFactory.decodeFile(pngPath, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+        ?: throw IllegalArgumentException("unreadable picture")
+      val width = source.width
+      val height = source.height
+      val pixels = IntArray(width * height)
+      source.getPixels(pixels, 0, width, 0, 0, width, height)
+      val outcome = when (BackgroundCutter.cut(pixels, width, height)) {
+        BackgroundCutter.Result.ALREADY_TRANSPARENT -> "transparent"
+        BackgroundCutter.Result.CUT -> "cut"
+        BackgroundCutter.Result.NOT_PLAIN ->
+          if (mode != "subject") {
+            "notPlain"
+          } else if (SubjectCutter.cut(context, pixels, width, height, subjectInput(source)) == SubjectCutter.Result.CUT) {
+            "cut"
+          } else {
+            "noSubject"
+          }
+      }
+      source.recycle()
+      if (outcome == "cut") {
+        val result = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        FileOutputStream(pngPath).use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        result.recycle()
+      }
+      outcome
+    }
+
+    // The sticker's text as a transparent PNG layer (StickerText.kt).
+    AsyncFunction("stickerTextLayer") { outPath: String, text: String, position: String, color: String, font: String ->
+      StickerText.layer(outPath, text, position, color, font)
+      outPath
+    }
+
     // Which sticker apps are installed: { whatsapp, whatsappBusiness, telegram }.
     Function("stickerApps") {
       val manager = appContext.reactContext?.packageManager ?: return@Function mapOf<String, Boolean>()
@@ -346,11 +426,45 @@ class HonvertEngineModule : Module() {
       )
     }
 
-    // Makes a WhatsApp pack from finished stickers and opens WhatsApp's own "Add" dialog. Resolves with
+    // Sticker packs kept by Honvert (StickerPacks.kt). Each call returns the pack as the app shows it.
+    Function("stickerPacks") {
+      val context = appContext.reactContext ?: return@Function emptyList<Map<String, Any?>>()
+      StickerPacks.all(context).map { packMap(context, it) }
+    }
+    AsyncFunction("stickerPackCreate") { name: String, paths: List<String>, emojis: List<String>, animated: Boolean ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.create(context, name, paths, emojis, animated))
+    }
+    AsyncFunction("stickerPackAdd") { id: String, paths: List<String>, emojis: List<String>, animated: Boolean ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.addTo(context, id, paths, emojis, animated))
+    }
+    AsyncFunction("stickerPackRemove") { id: String, file: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.remove(context, id, file))
+    }
+    AsyncFunction("stickerPackRename") { id: String, name: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.rename(context, id, name))
+    }
+    AsyncFunction("stickerPackMove") { id: String, file: String, delta: Int ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.move(context, id, file, delta))
+    }
+    AsyncFunction("stickerPackTray") { id: String, file: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.setTray(context, id, file))
+    }
+    AsyncFunction("stickerPackDelete") { id: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      StickerPacks.delete(context, id)
+    }
+
+    // Opens WhatsApp's own "Add" dialog for a pack. Resolves with
     // { status: "added" | "cancelled" | "rejected" | "missing", error }.
-    AsyncFunction("stickerAddToWhatsApp") { name: String, paths: List<String>, emojis: List<String>, animated: Boolean, promise: Promise ->
+    AsyncFunction("stickerPackToWhatsApp") { id: String, promise: Promise ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("no activity")
-      val pack = StickerPacks.create(activity, name, paths, emojis, animated)
+      val pack = StickerPacks.find(activity, id) ?: throw IllegalArgumentException("no pack")
       val intent = android.content.Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK")
         .putExtra("sticker_pack_id", pack.identifier)
         .putExtra("sticker_pack_authority", StickerProvider.authority(activity.packageName))
