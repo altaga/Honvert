@@ -15,6 +15,8 @@ import {
   repairZip,
   pdfProtect,
   pdfUnlock,
+  stickerAnimated,
+  stickerStill,
 } from "../../modules/honvert-engine";
 import {
   FFMPEG_IMAGE_CODECS,
@@ -22,6 +24,7 @@ import {
   buildGifArgs,
   buildImageArgs,
   buildVideoArgs,
+  cropFor,
   extensionFor,
   hasHardwareH264,
   probeFile,
@@ -40,6 +43,7 @@ import {
 } from "./pdf";
 import { EngineError, JobCancelled, keyForFfmpeg, keyForPdf } from "./errors";
 import { reencodeTarget, repairExtension, stemOf } from "./names";
+import { LIMITS, STICKER_SIZE, soundStickerArgs, stickerFrameArgs, stickerSpan, telegramVideoArgs, videoKbps } from "./sticker";
 
 export const toPath = (uri) => decodeURIComponent(uri.replace(/^file:\/\//, ""));
 const toUri = (path) => `file://${path}`;
@@ -110,7 +114,8 @@ async function removePartialOutput(args) {
 }
 
 // Runs the first attempt; if it fails, moves on to the next one (for example GPU, then CPU).
-async function runAttempts(attempts, { outputDurationMs, onFraction, control }) {
+// `numbered`: the output is a numbered pattern (f_%04d.png), checked by the caller instead of here.
+async function runAttempts(attempts, { outputDurationMs, onFraction, control, numbered = false }) {
   let lastOutput = "";
   for (let index = 0; index < attempts.length; index++) {
     if (control.cancelled) throw new JobCancelled();
@@ -125,6 +130,7 @@ async function runAttempts(attempts, { outputDurationMs, onFraction, control }) 
       throw new JobCancelled();
     }
     if (result.success) {
+      if (numbered) return { usedFallback: index > 0 };
       // Every builder puts the output path last. FFmpeg can report success with an empty file, so check it.
       const output = attempts[index][attempts[index].length - 1];
       const stat = await FileSystem.getInfoAsync(toUri(output));
@@ -279,6 +285,116 @@ async function runAudio(files, options, ctx) {
     },
   );
   return { outputs: [{ path: output, mime: MIME[options.format] }], note: null };
+}
+
+// Size of a file on disk in bytes, 0 when it is missing.
+async function sizeOf(path) {
+  const stat = await FileSystem.getInfoAsync(toUri(path));
+  return stat.exists ? stat.size : 0;
+}
+
+// The native encoders reject with "too big" when a sticker cannot fit its app's byte limit.
+async function encodeSticker(encode) {
+  try {
+    return await encode();
+  } catch (error) {
+    if (String(error?.message).includes("too big")) throw new EngineError("error.stickerTooBig");
+    throw new EngineError("error.generic", String(error?.message ?? error));
+  }
+}
+
+// One sticker from a picture, GIF or video. Targets and limits: docs/stickers.md.
+// - whatsapp: WebP 512 x 512, still <= 100 KB, animated <= 500 KB and <= 10 s (also fits Signal and sticker makers)
+// - telegram: PNG 512 x 512 for pictures; WEBM VP9 with alpha <= 256 KB, <= 3 s, no sound for clips
+// - sound: square MP4 with sound for WhatsApp's own "Create sticker", which adds the audio badge
+async function runSticker(files, options, ctx) {
+  const input = files[0];
+  let source = input.path;
+  let info = await probeFile(input.path).catch(() => ({ hasVideo: false, hasAudio: false, durationMs: 0, width: 0, height: 0 }));
+  // A picture is still even when FFprobe gives it a frame's length (a JPG reads as 0.04 s). An image codec
+  // inside a real clip (MJPEG in an AVI) is a video, and a GIF always is.
+  const picture = info.codec !== "gif" && FFMPEG_IMAGE_CODECS.has(info.codec) && info.durationMs < 1000;
+  const still = !info.hasVideo || !info.durationMs || picture;
+  if (still) {
+    // Pictures go through the same decoder as the image tool: HEIC, AVIF, EXIF rotation, the 24 MP budget.
+    const prepared = await prepareImage(input, ctx.control).catch(() => {
+      throw new EngineError("error.noVisual");
+    });
+    source = prepared.path;
+    info = prepared.info;
+  }
+  const crop = cropFor(options.cropRect, options.ratio, info.width, info.height);
+  const shape = { fit: options.fit, margin: options.margin, crop, outline: options.outline };
+  const reference = options.reference?.path ?? null;
+
+  if (options.target === "sound") {
+    if (still) throw new EngineError("error.stickerNeedsVideo");
+    if (!reference && !info.hasAudio) throw new EngineError("error.noAudio");
+    const spanMs = stickerSpan(info.durationMs, options.startMs, options.endMs, LIMITS.sound.maxMs);
+    const output = outputPath(input, "mp4");
+    await runAttempts(
+      [soundStickerArgs({ input: source, output, audio: reference, ...shape, startMs: options.startMs, spanMs, normalize: options.normalize })],
+      { outputDurationMs: spanMs, onFraction: ctx.fraction(0, 1), control: ctx.control },
+    );
+    return { outputs: [{ path: output, mime: MIME.mp4, sticker: { target: "sound", animated: true } }], note: "sticker.soundHowTo" };
+  }
+
+  if (options.target === "telegram" && !still) {
+    const spanMs = stickerSpan(info.durationMs, options.startMs, options.endMs, LIMITS.telegram.maxMs);
+    const output = outputPath(input, "webm");
+    // A bitrate is only a target: encode, measure, and ask for less until the file fits 256 KB.
+    for (const factor of [1, 0.75, 0.55, 0.4]) {
+      const kbps = videoKbps(LIMITS.telegram.videoBytes, spanMs, factor);
+      await runAttempts(
+        [telegramVideoArgs({ input: source, output, ...shape, fps: options.fps, startMs: options.startMs, spanMs, kbps })],
+        { outputDurationMs: spanMs, onFraction: ctx.fraction(0, 1), control: ctx.control },
+      );
+      if ((await sizeOf(output)) <= LIMITS.telegram.videoBytes) {
+        return {
+          outputs: [{ path: output, mime: MIME.webm, sticker: { target: "telegram", animated: true } }],
+          note: "sticker.telegramVideoHowTo",
+        };
+      }
+    }
+    await FileSystem.deleteAsync(toUri(output), { idempotent: true });
+    throw new EngineError("error.stickerTooBig");
+  }
+
+  if (still) {
+    const frame = `${WORK_DIR}sticker-${unique()}.png`;
+    await runAttempts([stickerFrameArgs({ input: source, output: frame, still: true, ...shape })], {
+      onFraction: ctx.fraction(0, 2),
+      control: ctx.control,
+    });
+    ctx.report(1, 2);
+    if (options.target === "telegram" && (await sizeOf(frame)) <= LIMITS.telegram.stillBytes) {
+      const output = outputPath(input, "png");
+      await FileSystem.moveAsync({ from: toUri(frame), to: toUri(output) });
+      return { outputs: [{ path: output, mime: MIME.png, sticker: { target: "telegram", animated: false } }], note: null };
+    }
+    const limit = options.target === "telegram" ? LIMITS.telegram.stillBytes : LIMITS.whatsapp.stillBytes;
+    const output = outputPath(input, "webp");
+    await encodeSticker(() => stickerStill(frame, output, limit));
+    return { outputs: [{ path: output, mime: MIME.webp, sticker: { target: options.target, animated: false } }], note: null };
+  }
+
+  // Animated WhatsApp sticker: PNG frames from FFmpeg, then Android encodes each one and Honvert joins them.
+  const spanMs = stickerSpan(info.durationMs, options.startMs, options.endMs, LIMITS.whatsapp.maxMs);
+  const frames = `${WORK_DIR}sticker-${unique()}/`;
+  await FileSystem.makeDirectoryAsync(toUri(frames), { intermediates: true });
+  await runAttempts(
+    [stickerFrameArgs({ input: source, output: `${frames}f_%04d.png`, still: false, ...shape, fps: options.fps, startMs: options.startMs, spanMs })],
+    { outputDurationMs: spanMs, onFraction: ctx.fraction(0, 2), control: ctx.control, numbered: true },
+  );
+  ctx.report(1, 2);
+  if (ctx.control.cancelled) throw new JobCancelled();
+  if (!(await FileSystem.readDirectoryAsync(toUri(frames))).length) throw new EngineError("error.corrupt", "no frames");
+  const output = outputPath(input, "webp");
+  await encodeSticker(() =>
+    stickerAnimated(frames, output, Math.round(1000 / options.fps), LIMITS.whatsapp.animatedBytes, STICKER_SIZE),
+  );
+  await FileSystem.deleteAsync(toUri(frames), { idempotent: true });
+  return { outputs: [{ path: output, mime: MIME.webp, sticker: { target: "whatsapp", animated: true } }], note: null };
 }
 
 async function runVideo(files, options, ctx) {
@@ -690,6 +806,8 @@ export async function runConversion(category, files, options, { onProgress, cont
       return runEach(runAudio, files, options, ctx);
     case "video":
       return runEach(runVideo, files, options, ctx);
+    case "sticker":
+      return runEach(runSticker, files, options, ctx);
     case "pdf":
       return runPdf(files, options, ctx);
     case "repair":

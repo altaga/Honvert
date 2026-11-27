@@ -72,6 +72,15 @@ try:
                 info["loop"] = image.info.get("loop")
                 info["colors"] = len(image.getcolors(256) or []) if info["frames"] == 1 else None
             info["mode"] = image.mode
+            if info["type"] == "webp" and info["frames"] > 1:
+                # Frame durations straight from the ANMF chunks (24-bit, bytes 12-14 of each frame header).
+                total, offset = 0, 12
+                while offset + 8 <= len(data):
+                    size = int.from_bytes(data[offset + 4 : offset + 8], "little")
+                    if data[offset : offset + 4] == b"ANMF":
+                        total += int.from_bytes(data[offset + 20 : offset + 23], "little")
+                    offset += 8 + size + (size & 1)
+                info["durationMs"] = total
             # Personal metadata only: GPS, camera make and model, date, the EXIF block. TIFF always has
             # structural tags (size, compression) in the same table, which are not personal.
             personal = {0x8825, 0x010F, 0x0110, 0x0132, 0x8769, 0x9003}
@@ -118,6 +127,7 @@ try:
         duration = values.get("duration")
         info["durationMs"] = round(duration.total_seconds() * 1000) if duration else None
         info["hasAudio"] = bool(re.search(rb"soun|A_OPUS|A_AAC|A_VORBIS|auds", data[:4_000_000] + data[-4_000_000:]))
+        info["vp9"] = b"V_VP9" in data[:4096]
         info["gps"] = b"\xa9xyz" in data or b"location" in data[:200000]
     elif info["type"] == "pdf":
         # A real parser: pdf-lib keeps page objects in compressed object streams, invisible to a text search.

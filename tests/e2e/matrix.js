@@ -688,6 +688,100 @@ session({
 });
 session({ kind: "pdf", mode: "mode.merge", location: "sd", folder: "m-pdf", files: ["doc3.pdf", "doc2.pdf"], variants: [{ name: "merge from the SD card", check: pdfCheck({ pages: 5 }) }] });
 
+// --- Stickers (limits: docs/stickers.md)
+const STICKER_WA_STILL = 99000;
+const STICKER_WA_ANIMATED = 450 * 1024;
+// `alpha`: the picture leaves transparent space (a filled square with an outline is fully opaque).
+const whatsappSticker = ({ animated, alpha = true }) => (out) => {
+  const p = checkCommon(out, "webp");
+  expect(p, out.info.width === 512 && out.info.height === 512, `size ${out.info.width}x${out.info.height}, expected 512x512`);
+  expect(p, out.info.size <= (animated ? STICKER_WA_ANIMATED : STICKER_WA_STILL), `${out.info.size} bytes is over the WhatsApp limit`);
+  if (alpha) expect(p, out.info.mode === "RGBA", `mode ${out.info.mode}, expected transparency`);
+  if (animated) {
+    expect(p, out.info.frames > 1, `${out.info.frames} frame(s), expected an animation`);
+    expect(p, out.info.durationMs > 0 && out.info.durationMs <= 10000, `animation lasts ${out.info.durationMs} ms`);
+  } else {
+    expect(p, out.info.frames === 1, `${out.info.frames} frames, expected a still sticker`);
+  }
+  return p;
+};
+const telegramVideo = (out) => {
+  const p = checkCommon(out, "webm");
+  expect(p, out.info.size <= 256 * 1024, `${out.info.size} bytes is over Telegram's 256 KB`);
+  expect(p, !out.info.hasAudio, "has a sound track");
+  expect(p, out.info.vp9 === true, "not VP9");
+  if (out.info.durationMs) expect(p, out.info.durationMs <= 3100, `lasts ${out.info.durationMs} ms`);
+  return p;
+};
+session({
+  kind: "sticker",
+  location: "internal",
+  folder: "m-image",
+  files: ["photo.jpg"],
+  variants: [
+    { name: "WhatsApp still (outline, whole picture)", check: whatsappSticker({ animated: false }) },
+    { name: "fill the square", set: [["choice", "opt.fit", T("ch.fitFill")]], reset: [["choice", "opt.fit", T("ch.fitWhole")]], check: whatsappSticker({ animated: false, alpha: false }) },
+    { name: "no outline, 32 px margin", set: [["choice", "opt.outline", T("ch.off")], ["choice", "opt.margin", "32 px"]], reset: [["choice", "opt.outline", T("ch.on")], ["choice", "opt.margin", T("ch.none")]], check: whatsappSticker({ animated: false }) },
+    { name: "crop 1:1", set: [["choice", "opt.crop", "1:1"]], reset: [["choice", "opt.crop", T("ch.original")]], check: whatsappSticker({ animated: false, alpha: false }) },
+    {
+      name: "Telegram still",
+      set: [["choice", "opt.target", "Telegram"]],
+      reset: [["choice", "opt.target", "WhatsApp"]],
+      check: (out) => {
+        const p = checkCommon(out, ["png", "webp"]);
+        expect(p, Math.max(out.info.width, out.info.height) === 512, `size ${out.info.width}x${out.info.height}`);
+        expect(p, out.info.size <= 512 * 1024, `${out.info.size} bytes`);
+        return p;
+      },
+    },
+    { name: "sound sticker from a photo is refused", set: [["choice", "opt.target", T("ch.soundSticker")]], reset: [["choice", "opt.target", "WhatsApp"]], expectError: "error.stickerNeedsVideo" },
+  ],
+});
+for (const file of ["photo.png", "photo.heic", "photo-exif6.jpg", "huge.jpg"]) {
+  session({ kind: "sticker", location: "internal", folder: "m-image", files: [file], variants: [{ name: `WhatsApp still from ${file}`, check: whatsappSticker({ animated: false }) }] });
+}
+session({
+  kind: "sticker",
+  location: "internal",
+  folder: "m-video",
+  files: ["clip.avi"],
+  variants: [
+    { name: "WhatsApp animated from a video", check: whatsappSticker({ animated: true }) },
+    { name: "WhatsApp animated at 30 fps", set: [["choice", "opt.fps", "30"]], reset: [["choice", "opt.fps", "15"]], check: whatsappSticker({ animated: true }) },
+    { name: "Telegram video sticker", set: [["choice", "opt.target", "Telegram"]], reset: [["choice", "opt.target", "WhatsApp"]], check: telegramVideo },
+    {
+      name: "sound sticker video",
+      set: [["choice", "opt.target", T("ch.soundSticker")]],
+      reset: [["choice", "opt.target", "WhatsApp"]],
+      check: (out) => {
+        const p = checkCommon(out, "mp4");
+        expect(p, out.info.width === 512 && out.info.height === 512, `size ${out.info.width}x${out.info.height}`);
+        expect(p, out.info.hasAudio, "no sound");
+        if (out.info.durationMs) expect(p, out.info.durationMs <= 5100, `lasts ${out.info.durationMs} ms`);
+        return p;
+      },
+    },
+  ],
+});
+session({ kind: "sticker", location: "internal", folder: "m-video", files: ["anim.gif"], variants: [{ name: "WhatsApp animated from a GIF", check: whatsappSticker({ animated: true }) }] });
+session({ kind: "sticker", location: "sd", folder: "m-image", files: ["photo.jpg"], variants: [{ name: "from the SD card", check: whatsappSticker({ animated: false }) }] });
+session({
+  kind: "sticker",
+  location: "internal",
+  folder: "m-image",
+  files: ["photo.jpg", "photo.png", "photo.webp"],
+  variants: [
+    {
+      name: "pack of 3 (WhatsApp not installed on the test device)",
+      outputs: 3,
+      check: (out, result) => [
+        ...whatsappSticker({ animated: false })(out),
+        ...(result.notes.some((note) => note.includes(T("sticker.whatsappMissing").slice(0, 20))) || result.notes.includes(T("sticker.addWhatsApp")) ? [] : ["no pack button or install notice"]),
+      ],
+    },
+  ],
+});
+
 // --- Repair
 for (const [file, type] of [
   ["cut.jpg", "jpg"], ["prefixed.jpg", "jpg"], ["cut.png", "png"], ["cut.gif", "gif"], ["badxref.pdf", "pdf"],
@@ -810,7 +904,7 @@ function main() {
   pushFixtures();
   adb("logcat", "-b", "crash", "-c");
   const results = [];
-  const order = ["image", "video", "gif", "audio", "pdf", "repair"];
+  const order = ["image", "video", "gif", "audio", "pdf", "sticker", "repair"];
   for (const kind of order) {
     if (only && !only.includes(kind)) continue;
     for (const spec of sessions.filter((item) => item.kind === kind)) {

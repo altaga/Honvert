@@ -18,6 +18,7 @@ const ICONS = {
   audio: "musical-notes-outline",
   video: "videocam-outline",
   pdf: "document-text-outline",
+  sticker: "happy-outline",
   repair: "construct-outline",
 };
 
@@ -77,7 +78,7 @@ export default function Home() {
           <Hairline />
         </View>
 
-        <Reveal index={9} style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
+        <Reveal index={3 + entries.length} style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
           <Mono>{t("home.footer")}</Mono>
         </Reveal>
       </ScrollView>

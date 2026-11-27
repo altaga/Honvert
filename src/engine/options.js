@@ -460,6 +460,76 @@ export const CATEGORIES = {
     ],
   },
 
+  // Stickers for WhatsApp, Telegram and other sticker apps, still or animated, and the source video for
+  // WhatsApp's sound stickers. Limits and formats: docs/stickers.md.
+  sticker: {
+    titleKey: "cat.sticker.title",
+    subtitleKey: "cat.sticker.subtitle",
+    formatsKey: "cat.sticker.formats",
+    acceptKey: "accept.sticker",
+    picker: { types: ["image/*", "video/*"], multiple: true },
+    defaults: {
+      target: "whatsapp",
+      fit: "contain",
+      outline: true,
+      margin: 0,
+      fps: 15,
+      ratio: "original",
+      cropRect: null,
+      startMs: 0,
+      endMs: 0,
+      normalize: true,
+      emoji: "",
+      packName: "",
+    },
+    advanced: ["margin", "fps", "ratio", "trim", "normalize", "packName"],
+    controls: [
+      {
+        key: "target",
+        labelKey: "opt.target",
+        choices: [
+          { value: "whatsapp", label: "WhatsApp" },
+          { value: "telegram", label: "Telegram" },
+          { value: "sound", labelKey: "ch.soundSticker" },
+        ],
+      },
+      {
+        key: "fit",
+        labelKey: "opt.fit",
+        choices: [
+          { value: "contain", labelKey: "ch.fitWhole" },
+          { value: "cover", labelKey: "ch.fitFill" },
+        ],
+      },
+      { key: "outline", labelKey: "opt.outline", visible: (o) => o.target !== "sound", choices: ON_OFF },
+      { key: "emoji", type: "text", labelKey: "opt.emoji", hintKey: "hint.emoji", visible: (o) => o.target !== "sound" },
+      {
+        key: "margin",
+        labelKey: "opt.margin",
+        choices: [
+          { value: 0, labelKey: "ch.none" },
+          { value: 16, label: "16 px" },
+          { value: 32, label: "32 px" },
+        ],
+      },
+      {
+        key: "fps",
+        labelKey: "opt.fps",
+        visible: (o) => o.target !== "sound",
+        choices: [
+          { value: 10, label: "10" },
+          { value: 15, label: "15" },
+          { value: 24, label: "24" },
+          { value: 30, label: "30" },
+        ],
+      },
+      { key: "ratio", labelKey: "opt.crop", choices: RATIO_CHOICES },
+      TRIM,
+      { key: "normalize", labelKey: "opt.normalize", visible: (o) => o.target === "sound", choices: ON_OFF },
+      { key: "packName", type: "text", labelKey: "opt.packName", hintKey: "hint.packName", visible: (o) => o.target === "whatsapp" },
+    ],
+  },
+
   // Repair has no settings: it keeps whatever FFmpeg (or Android) can still read from a damaged file.
   repair: {
     titleKey: "cat.repair.title",
@@ -523,6 +593,18 @@ export const INFO_KEYS = {
     metadata: "info.video.metadata",
     gpu: "info.video.gpu",
     trim: "info.trim",
+  },
+  sticker: {
+    target: "info.sticker.target",
+    fit: "info.sticker.fit",
+    outline: "info.sticker.outline",
+    emoji: "info.sticker.emoji",
+    margin: "info.sticker.margin",
+    fps: "info.sticker.fps",
+    ratio: "info.ratio",
+    trim: "info.sticker.trim",
+    normalize: "info.normalize",
+    packName: "info.sticker.packName",
   },
   pdf: {
     mode: "info.pdf.mode",

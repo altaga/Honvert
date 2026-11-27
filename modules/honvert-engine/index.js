@@ -42,6 +42,14 @@ export const saveToDevice = (inPath, fileName, mimeType, tool) => Native.saveToD
 // Opens a finished file in a viewer app. Rejects with "no app" when nothing can open it.
 export const openFile = (path, mime) => Native.openFile(path, mime);
 
+// Stickers (StickerEncoder.kt, StickerPacks.kt, docs/stickers.md).
+export const stickerStill = (pngPath, outPath, maxBytes) => Native.stickerStill(pngPath, outPath, maxBytes);
+export const stickerAnimated = (frameDir, outPath, frameMs, maxBytes, size) =>
+  Native.stickerAnimated(frameDir, outPath, frameMs, maxBytes, size);
+export const stickerApps = () => Native.stickerApps();
+export const stickerAddToWhatsApp = (name, paths, emojis, animated) => Native.stickerAddToWhatsApp(name, paths, emojis, animated);
+export const stickerSendToTelegram = (paths, emojis) => Native.stickerSendToTelegram(paths, emojis);
+
 // PDF passwords (see PdfSecurity.kt). A wrong password rejects with "wrong password".
 export const pdfProtect = (inPath, outPath, password) => Native.pdfProtect(inPath, outPath, password);
 export const pdfUnlock = (inPath, outPath, password) => Native.pdfUnlock(inPath, outPath, password);

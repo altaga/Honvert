@@ -24,6 +24,7 @@ WHAT YOU CAN DO
 - GIF: make GIFs from videos or existing GIFs. Set the frame rate, width, speed, crop, colors, repeat count, reverse or boomerang, and cut a time range.
 - Audio: convert between MP3, M4A, AAC, OPUS, OGG, WAV, FLAC and ALAC, or pull the sound out of a video. Set the bitrate and speed, cut a time range, switch to mono, even out the volume, and edit title, artist, album and year.
 - Video: convert to MP4, MKV, MOV, AVI or WebM, up to 4K. Choose the resolution, quality, frame rate and speed, crop with a box, rotate, mirror, cut a time range, and keep or remove the audio.
+- Stickers: turn photos, GIFs and short videos into stickers for WhatsApp (still or animated, packs of 3 to 30 with one tap), Telegram (pictures and video stickers) and other sticker apps, with the recommended white outline. It also prepares the video for WhatsApp's new stickers with sound. WAStickerApps
 - PDF: turn images into a PDF, merge, split, extract, reorder, delete or rotate pages, export pages as JPG or PNG, compress, add a watermark, and add or remove a password.
 
 KEEPS WORKING IN THE BACKGROUND
@@ -66,6 +67,7 @@ LO QUE PUEDES HACER
 - GIF: crea GIF a partir de videos o de otros GIF. Ajusta los fotogramas por segundo, el ancho, la velocidad, el recorte, los colores y las repeticiones, ponlo al revés o en bumerán, y corta un tramo.
 - Audio: convierte entre MP3, M4A, AAC, OPUS, OGG, WAV, FLAC y ALAC, o saca el sonido de un video. Ajusta la tasa de bits y la velocidad, corta un tramo, pasa a mono, iguala el volumen y edita título, artista, álbum y año.
 - Video: convierte a MP4, MKV, MOV, AVI o WebM, hasta 4K. Elige la resolución, la calidad, los fotogramas por segundo y la velocidad, recorta con un recuadro, gira, voltea, corta un tramo y conserva o quita el audio.
+- Stickers: convierte fotos, GIF y videos cortos en stickers para WhatsApp (fijos o animados, paquetes de 3 a 30 con un toque), Telegram (imágenes y stickers de video) y otras apps de stickers, con el contorno blanco recomendado. También prepara el video para los nuevos stickers con sonido de WhatsApp. WAStickerApps
 - PDF: convierte imágenes en PDF, une, divide, extrae, reordena, borra o gira páginas, exporta páginas como JPG o PNG, comprime, añade marca de agua y pon o quita contraseña.
 
 SIGUE TRABAJANDO EN SEGUNDO PLANO

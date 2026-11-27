@@ -26,6 +26,7 @@ import {
 import { prefs } from "../../core/prefs";
 import { colors, radius, space, type } from "../../core/theme";
 import { CropBox } from "../../components/CropBox";
+import { StickerActions } from "../../components/StickerActions";
 import { initialRect, normalizedAspect } from "../../engine/crop";
 import { cancelControl, fileUri, newControl, runConversion, toPath } from "../../engine/jobs";
 import { EngineError, JobCancelled } from "../../engine/errors";
@@ -36,9 +37,10 @@ import { openFile, saveToDevice, saveToFolder, videoFrame } from "../../../modul
 import { BITRATE_AUDIO, estimateBytes, probeFile } from "../../engine/media";
 import { CATEGORIES, PDF_MODES, formatTime, parseTime } from "../../engine/options";
 import { pick, takeRestoredPick } from "../../engine/picker";
+import { parseEmojis } from "../../engine/sticker";
 import { useT } from "../../i18n";
 
-const CROPPABLE = new Set(["image", "gif", "video"]);
+const CROPPABLE = new Set(["image", "gif", "video", "sticker"]);
 // Audio bitrate each video container is encoded with (see buildVideoArgs), for the size estimate.
 const VIDEO_AUDIO_KBPS = { webm: 96, avi: 192 };
 
@@ -92,6 +94,7 @@ function Converter({ kind, category }) {
   }
 
   const pdfMode = kind === "pdf" ? PDF_MODES[options.mode] : null;
+  const sticker = kind === "sticker";
   const picker = pdfMode ? { types: pdfMode.picker, multiple: pdfMode.multiple } : category.picker;
   const acceptKey = pdfMode ? pdfMode.acceptKey : category.acceptKey;
   const visible = category.controls.filter((control) => !control.visible || control.visible(options));
@@ -219,9 +222,18 @@ function Converter({ kind, category }) {
     if (picked.failed) setMessage(t("pick.failed"));
   }
 
-  // The reference is optional: a healthy video from the same camera, used by the repair tool.
+  // A second, optional file: the repair tool's reference video (a healthy clip from the same camera), or the
+  // sound for a sound sticker.
+  const second =
+    kind === "repair"
+      ? { types: ["video/*"], titleKey: "repair.referenceTitle", hintKey: "repair.referenceHint" }
+      : kind === "sticker" && options.target === "sound"
+        ? { types: ["audio/*", "video/*"], titleKey: "sticker.soundTitle", hintKey: "sticker.soundHint" }
+        : null;
+
   async function pickReference() {
-    const picked = await pick(["video/*"], false, { kind, mode: options.mode, slot: "reference" }).catch(() => null);
+    if (!second) return;
+    const picked = await pick(second.types, false, { kind, mode: options.mode, slot: "reference" }).catch(() => null);
     if (!picked || picked.canceled) return;
     setReference(picked.files[0]);
   }
@@ -244,7 +256,7 @@ function Converter({ kind, category }) {
     setStatus("running");
 
     try {
-      const runOptions = kind === "repair" ? { ...options, reference } : options;
+      const runOptions = second ? { ...options, reference } : options;
       const output = await runConversion(kind, files, runOptions, { onProgress: setProgress, control: job });
       const outputs = await Promise.all(
         output.outputs.map(async (item) => {
@@ -402,12 +414,12 @@ function Converter({ kind, category }) {
           />
         </Reveal>
 
-        {kind === "repair" && (
+        {second && (
           <Reveal index={1} style={styles.section}>
-            <SectionHeader index="02" title={t("repair.referenceTitle")} />
+            <SectionHeader index="02" title={t(second.titleKey)} />
             <FileDrop
               files={reference ? [reference] : []}
-              hint={t("repair.referenceHint")}
+              hint={t(second.hintKey)}
               multiple={false}
               disabled={busy}
               onPress={pickReference}
@@ -465,20 +477,35 @@ function Converter({ kind, category }) {
                   title={t("section.result")}
                   trailing={<Mono color={colors.success}>● {t("file.done")}</Mono>}
                 />
-                <View style={styles.statsRow}>
-                  <Stat label={t("result.original")} value={formatBytes(inputBytes)} />
-                  <Stat label={t("output.label")} value={formatBytes(outputBytes)} />
-                  {savings !== null && (
-                    <Stat
-                      label={savings >= 0 ? t("result.saved") : t("result.increase")}
-                      value={`${Math.abs(savings)}%`}
-                      tone={savings >= 0 ? colors.success : colors.text}
-                    />
-                  )}
-                </View>
-                {savings !== null && savings < 0 ? <Notice>{t("result.grewNote")}</Notice> : null}
+                {/* A sticker is sized to fit its app, not to save space, so the size comparison is left out. */}
+                {!sticker ? (
+                  <View style={styles.statsRow}>
+                    <Stat label={t("result.original")} value={formatBytes(inputBytes)} />
+                    <Stat label={t("output.label")} value={formatBytes(outputBytes)} />
+                    {savings !== null && (
+                      <Stat
+                        label={savings >= 0 ? t("result.saved") : t("result.increase")}
+                        value={`${Math.abs(savings)}%`}
+                        tone={savings >= 0 ? colors.success : colors.text}
+                      />
+                    )}
+                  </View>
+                ) : null}
+                {savings !== null && savings < 0 && !sticker ? <Notice>{t("result.grewNote")}</Notice> : null}
                 {message ? <Notice tone={status === "error" ? "danger" : "success"}>{message}</Notice> : null}
                 {result.note ? <Notice>{t(result.note)}</Notice> : null}
+                {kind === "sticker" ? (
+                  <StickerActions
+                    outputs={result.outputs}
+                    target={options.target}
+                    emojis={parseEmojis(options.emoji)}
+                    packName={options.packName}
+                    onMessage={(text, failed) => {
+                      setMessage(text);
+                      setStatus(failed ? "error" : "done");
+                    }}
+                  />
+                ) : null}
                 <View>
                   {result.outputs.map((output) => (
                     <View key={output.path}>

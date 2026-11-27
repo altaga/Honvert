@@ -5,7 +5,7 @@ import { RATIOS } from "./ratios";
 export { RATIOS };
 
 // The user's box when there is one, otherwise the centered preset.
-const cropFor = (cropRect, ratio, width, height) =>
+export const cropFor = (cropRect, ratio, width, height) =>
   (cropRect ? rectFilter(cropRect, width, height) : null) ?? cropFilter(ratio, width, height);
 
 // Codecs FFmpeg decodes natively in this build. Anything else (WEBP, HEIC, AVIF...) goes through Android.

@@ -26,6 +26,15 @@ import java.util.concurrent.CountDownLatch
  * Nothing in here touches the network.
  */
 class HonvertEngineModule : Module() {
+  // The "Add to WhatsApp" call waiting for WhatsApp's answer.
+  private var pendingStickerPack: Promise? = null
+
+  private companion object {
+    const val ADD_STICKER_PACK = 4202
+    // Grinning face, the emoji used when the user gave none.
+    const val DEFAULT_EMOJI = "\uD83D\uDE00"
+  }
+
   override fun definition() = ModuleDefinition {
     Name("HonvertEngine")
 
@@ -307,6 +316,90 @@ class HonvertEngineModule : Module() {
         activity.startActivity(intent)
       } catch (error: android.content.ActivityNotFoundException) {
         throw IllegalStateException("no app")
+      }
+    }
+
+    // Stickers (StickerEncoder.kt, StickerPacks.kt, docs/stickers.md). Both encoders reject with "too big" when a
+    // sticker cannot be brought under the byte limit.
+    AsyncFunction("stickerStill") { pngPath: String, outPath: String, maxBytes: Int ->
+      val result = StickerEncoder.still(pngPath, outPath, maxBytes)
+      mapOf("bytes" to result.bytes, "quality" to result.quality)
+    }
+    AsyncFunction("stickerAnimated") { frameDir: String, outPath: String, frameMs: Int, maxBytes: Int, size: Int ->
+      val result = StickerEncoder.animated(frameDir, outPath, frameMs, maxBytes, size)
+      mapOf("bytes" to result.bytes, "quality" to result.quality, "frames" to result.frames, "frameMs" to result.frameMs)
+    }
+
+    // Which sticker apps are installed: { whatsapp, whatsappBusiness, telegram }.
+    Function("stickerApps") {
+      val manager = appContext.reactContext?.packageManager ?: return@Function mapOf<String, Boolean>()
+      fun installed(name: String) = try {
+        manager.getPackageInfo(name, 0)
+        true
+      } catch (error: Exception) {
+        false
+      }
+      mapOf(
+        "whatsapp" to installed("com.whatsapp"),
+        "whatsappBusiness" to installed("com.whatsapp.w4b"),
+        "telegram" to installed("org.telegram.messenger"),
+      )
+    }
+
+    // Makes a WhatsApp pack from finished stickers and opens WhatsApp's own "Add" dialog. Resolves with
+    // { status: "added" | "cancelled" | "rejected" | "missing", error }.
+    AsyncFunction("stickerAddToWhatsApp") { name: String, paths: List<String>, emojis: List<String>, animated: Boolean, promise: Promise ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("no activity")
+      val pack = StickerPacks.create(activity, name, paths, emojis, animated)
+      val intent = android.content.Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK")
+        .putExtra("sticker_pack_id", pack.identifier)
+        .putExtra("sticker_pack_authority", StickerProvider.authority(activity.packageName))
+        .putExtra("sticker_pack_name", pack.name)
+      pendingStickerPack = promise
+      try {
+        activity.startActivityForResult(intent, ADD_STICKER_PACK)
+      } catch (error: android.content.ActivityNotFoundException) {
+        pendingStickerPack = null
+        promise.resolve(mapOf("status" to "missing"))
+      }
+    }
+
+    OnActivityResult { _, (requestCode, resultCode, data) ->
+      if (requestCode != ADD_STICKER_PACK) return@OnActivityResult
+      val promise = pendingStickerPack ?: return@OnActivityResult
+      pendingStickerPack = null
+      val error = data?.getStringExtra("validation_error")
+      promise.resolve(
+        when {
+          resultCode == android.app.Activity.RESULT_OK -> mapOf("status" to "added")
+          error != null -> mapOf("status" to "rejected", "error" to error)
+          else -> mapOf("status" to "cancelled")
+        },
+      )
+    }
+
+    // Sends still stickers to Telegram's importer, which asks the user for a pack name. Telegram's import API
+    // takes PNG or WebP files and one emoji per sticker. Resolves false when Telegram is not installed.
+    AsyncFunction("stickerSendToTelegram") { paths: List<String>, emojis: List<String> ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("no activity")
+      val authority = "${activity.packageName}.honvert.fileprovider"
+      val uris = ArrayList(paths.map { androidx.core.content.FileProvider.getUriForFile(activity, authority, File(it)) })
+      val fallback = emojis.firstOrNull() ?: DEFAULT_EMOJI
+      val intent = android.content.Intent("org.telegram.messenger.CREATE_STICKER_PACK")
+        .setType("image/*")
+        .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris)
+        .putStringArrayListExtra("STICKER_EMOJIS", ArrayList(paths.indices.map { emojis.getOrElse(it) { fallback } }))
+        .putExtra("IMPORTER", activity.packageName)
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      // A ClipData carries the read grant for every file, not only the first.
+      val clip = android.content.ClipData.newRawUri("stickers", uris.first())
+      uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+      intent.clipData = clip
+      try {
+        activity.startActivity(intent)
+        true
+      } catch (error: android.content.ActivityNotFoundException) {
+        false
       }
     }
 
