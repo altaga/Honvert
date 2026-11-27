@@ -467,6 +467,10 @@ class HonvertEngineModule : Module() {
       val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
       packMap(context, StickerPacks.transfer(context, id, file, targetId))
     }
+    // A WhatsApp-ready sticker from an outside file (StickerImporter.kt). Resolves { animated }.
+    AsyncFunction("stickerImport") { inPath: String, outPath: String ->
+      mapOf("animated" to StickerImporter.import(inPath, outPath).animated)
+    }
     AsyncFunction("stickerPackTray") { id: String, file: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
       packMap(context, StickerPacks.setTray(context, id, file))

@@ -26,3 +26,18 @@ describe("pack target", () => {
     expect(fitsTarget(goal, set(true, 1))).toBe(false);
   });
 });
+
+jest.mock("expo-router", () => ({ router: {}, useNavigation: () => ({}) }));
+
+describe("isBelow", () => {
+  const { isBelow } = require("../../src/core/navigation");
+  const state = { routes: [{ name: "index" }, { name: "convert/[kind]", params: { kind: "sticker" } }, { name: "packs" }] };
+
+  it("finds the screen right below", () => {
+    expect(isBelow(state, "convert/[kind]", { kind: "sticker" })).toBe(true);
+    expect(isBelow(state, "convert/[kind]", { kind: "video" })).toBe(false);
+    expect(isBelow(state, "index")).toBe(false);
+    expect(isBelow({ routes: [{ name: "packs" }] }, "packs")).toBe(false);
+    expect(isBelow(undefined, "packs")).toBe(false);
+  });
+});

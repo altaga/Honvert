@@ -17,6 +17,7 @@ import {
   pdfUnlock,
   stickerAnimated,
   stickerCutBackground,
+  stickerImport,
   stickerStill,
   stickerTextLayer,
 } from "../../modules/honvert-engine";
@@ -882,6 +883,29 @@ export async function prepareStickerEdit(file) {
   await FileSystem.copyAsync({ from: toUri(original), to: toUri(source) });
   await stickerCutBackground(source, "plain");
   return { original, source };
+}
+
+// Turns picked files into WhatsApp-ready stickers for a pack (StickerImporter.kt). Returns the stickers that
+// worked, split into still and animated, and how many files could not be used (with the last reason).
+export async function importStickerFiles(files) {
+  const dir = `${cacheDir}honvert-import/`;
+  await FileSystem.deleteAsync(toUri(dir), { idempotent: true }).catch(() => {});
+  await FileSystem.makeDirectoryAsync(toUri(dir), { intermediates: true });
+  const still = [];
+  const animated = [];
+  let failed = 0;
+  let reason = null;
+  for (const file of files) {
+    const out = `${dir}${unique()}.webp`;
+    try {
+      const result = await stickerImport(file.path, out);
+      (result.animated ? animated : still).push(out);
+    } catch (error) {
+      failed += 1;
+      reason = String(error?.message ?? error);
+    }
+  }
+  return { still, animated, failed, reason };
 }
 
 // A new path for an edited picture.

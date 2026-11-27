@@ -66,6 +66,9 @@ export const stickerPackEmojis = (id, file, emojis) => Native.stickerPackEmojis(
 // Moves a sticker to the end of another pack. Throws "mixed", "full" or "last sticker".
 export const stickerPackTransfer = (id, file, targetId) => Native.stickerPackTransfer(id, file, targetId);
 export const stickerPackTray = (id, file) => Native.stickerPackTray(id, file);
+// A WhatsApp-ready sticker from an outside picture or sticker. Resolves { animated }; throws "unsupported" or
+// "animated size".
+export const stickerImport = (inPath, outPath) => Native.stickerImport(inPath, outPath);
 export const stickerPackDelete = (id) => Native.stickerPackDelete(id);
 export const stickerPackToWhatsApp = (id) => Native.stickerPackToWhatsApp(id);
 export const stickerSendToTelegram = (paths, emojis) => Native.stickerSendToTelegram(paths, emojis);

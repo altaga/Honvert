@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -12,7 +11,7 @@ import {
 } from "../../modules/honvert-engine";
 import { colors, radius, space, type } from "../core/theme";
 import { fileUri } from "../engine/jobs";
-import { clearPackTarget, fitsTarget, packTarget } from "../engine/packTarget";
+import { fitsTarget } from "../engine/packTarget";
 import { useT } from "../i18n";
 import { Button, Mono, Notice, Tappable } from "./ui";
 
@@ -41,6 +40,8 @@ function safe(read, fallback) {
 // Turns a native error into the sentence shown to the user.
 export function packErrorKey(error) {
   const text = String(error?.message ?? error);
+  if (text.includes("whatsapp minimum")) return "packs.waMinimum";
+  if (text.includes("animated size")) return "packs.importAnimated";
   if (text.includes("too many packs")) return "packs.tooMany";
   if (text.includes("full")) return "packs.full";
   if (text.includes("mixed")) return "packs.mixed";
@@ -72,13 +73,12 @@ async function afterSave(pack, t, onMessage, apps) {
 
 // Buttons under a sticker result: save the stickers as a new pack or into one of "My packs" (and on to WhatsApp),
 // or send them to Telegram.
-export function StickerActions({ outputs, target, emojis, packName, onMessage }) {
+// goal: the errand from "My sticker packs" (engine/packTarget.js), if any; onGoalDone(replaced) ends it.
+export function StickerActions({ outputs, target, emojis, packName, onMessage, goal = null, onGoalDone, onOpenPacks }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [apps] = useState(() => safe(stickerApps, {}));
-  // Set when "My sticker packs" opened this screen to add to a pack or replace a sticker.
-  const [goal, setGoal] = useState(packTarget);
 
   const run = async (work) => {
     setBusy(true);
@@ -100,14 +100,11 @@ export function StickerActions({ outputs, target, emojis, packName, onMessage })
       run(async () => {
         if (goal.kind === "replace") {
           await stickerPackReplace(goal.pack.id, goal.file, set.paths[0], set.animated);
-          clearPackTarget();
-          setGoal(null);
           // Back to "My sticker packs", which shows the new picture.
-          router.back();
+          onGoalDone?.(true);
         } else {
           const updated = await stickerPackAdd(goal.pack.id, set.paths, emojis, set.animated);
-          clearPackTarget();
-          setGoal(null);
+          onGoalDone?.(false);
           await afterSave(updated, t, onMessage, apps);
         }
       });
@@ -143,7 +140,7 @@ export function StickerActions({ outputs, target, emojis, packName, onMessage })
           }
         />
         <Button variant="ghost" label={t("sticker.addToPack")} icon="albums-outline" disabled={busy} onPress={() => setChoosing(true)} />
-        <Button variant="ghost" label={t("packs.title")} icon="folder-open-outline" onPress={() => router.push("/packs")} />
+        <Button variant="ghost" label={t("packs.title")} icon="folder-open-outline" onPress={onOpenPacks} />
         <Modal visible={choosing} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setChoosing(false)}>
           <Pressable style={styles.scrim} onPress={() => setChoosing(false)} accessibilityRole="button" accessibilityLabel={t("info.close")}>
             <View style={styles.sheet}>

@@ -86,6 +86,7 @@ object StickerPacks {
     val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
     val left = pack.stickers.filter { it.file != fileName }
     if (left.isEmpty()) throw IllegalStateException("last sticker")
+    keepForWhatsApp(context, pack, left.size)
     File(folder(context, identifier), fileName).delete()
     val trayFrom = pack.trayFrom.takeIf { it != fileName }
     return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), left, trayFrom))
@@ -152,6 +153,7 @@ object StickerPacks {
     if (target.animated != pack.animated) throw IllegalStateException("mixed")
     if (target.stickers.size >= MAX_STICKERS) throw IllegalStateException("full")
     if (pack.stickers.size <= 1) throw IllegalStateException("last sticker")
+    keepForWhatsApp(context, pack, pack.stickers.size - 1)
     add(context, target, listOf(File(folder(context, identifier), fileName).path), sticker.emojis)
     return remove(context, identifier, fileName)
   }
@@ -190,6 +192,12 @@ object StickerPacks {
       }
     }
     return if (answered) false else null
+  }
+
+  // A pack WhatsApp already has must keep 3 stickers; with fewer, Honvert would stop listing it and WhatsApp
+  // would lose it. Throws "whatsapp minimum" instead.
+  private fun keepForWhatsApp(context: Context, pack: Pack, left: Int) {
+    if (left < MIN_STICKERS && inWhatsApp(context, pack.identifier) == true) throw IllegalStateException("whatsapp minimum")
   }
 
   // Sticker files are numbered 1.webp, 2.webp, ...; a new one takes the next number, never a reused one.

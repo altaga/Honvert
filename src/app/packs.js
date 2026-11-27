@@ -4,7 +4,10 @@ import { useCallback, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  saveToDevice,
   stickerApps,
+  stickerPackAdd,
+  stickerPackCreate,
   stickerPackDelete,
   stickerPackEmojis,
   stickerPackMoveTo,
@@ -15,13 +18,26 @@ import {
   stickerPackTray,
 } from "../../modules/honvert-engine";
 import { PACK_MAX, PACK_MIN, packErrorKey, sendPackToWhatsApp } from "../components/StickerActions";
-import { Button, Hairline, Mono, Notice, Tappable } from "../components/ui";
+import { Button, FieldLabel, Hairline, Mono, Notice, Tappable } from "../components/ui";
 import { colors, radius, space, type } from "../core/theme";
 import { startEdit } from "../engine/editor";
-import { fileUri } from "../engine/jobs";
+import { fileUri, importStickerFiles } from "../engine/jobs";
+import { pick } from "../engine/picker";
 import { clearPackTarget, setPackTarget } from "../engine/packTarget";
 import { parseEmojis } from "../engine/sticker";
+import { useOpen } from "../core/navigation";
 import { useT } from "../i18n";
+
+// One light row of an action list: icon and label, the whole row tappable.
+function ActionRow({ icon, label, onPress, danger = false, disabled = false }) {
+  const color = danger ? colors.danger : colors.text;
+  return (
+    <Tappable label={label} onPress={onPress} disabled={disabled} innerStyle={styles.actionRow} pressedStyle={{ backgroundColor: colors.surface }}>
+      <Ionicons name={icon} size={20} color={color} />
+      <Text style={[type.body, { color }]}>{label}</Text>
+    </Tappable>
+  );
+}
 
 function readPacks() {
   try {
@@ -44,6 +60,11 @@ export default function Packs() {
   const [moving, setMoving] = useState(null); // { pack, sticker }
   const [renaming, setRenaming] = useState(null); // { pack, name }
   const [deleting, setDeleting] = useState(null);
+  const [packMenu, setPackMenu] = useState(null); // the pack whose "more" menu is open
+  const [importing, setImporting] = useState(null); // { paths, animated, failed }
+  const [busy, setBusy] = useState(false);
+  const open = useOpen();
+  const openStickers = () => open("convert/[kind]", "/convert/sticker", { kind: "sticker" });
   const [apps] = useState(() => {
     try {
       return stickerApps();
@@ -75,20 +96,85 @@ export default function Packs() {
 
   function addStickers(pack) {
     setPackTarget({ kind: "add", pack: packRef(pack) });
-    router.push("/convert/sticker");
+    openStickers();
   }
 
   function replaceSticker({ pack, sticker, index }, edit) {
     const input = { name: `sticker-${index + 1}.webp`, path: sticker.path, mime: "image/webp", size: 0 };
     setPackTarget({ kind: "replace", pack: packRef(pack), file: sticker.file, index, input: edit ? input : null });
     setSelected(null);
-    router.push("/convert/sticker");
+    openStickers();
     // Edit: straight on to the editor with the sticker; Stickers then turns the result into the new sticker.
     if (edit) {
       startEdit(input);
       router.push("/sticker-editor");
     }
   }
+
+  // Stickers from outside: WhatsApp's own sticker folder, a saved pack, or any picture. They are checked and, if
+  // needed, fitted to WhatsApp's rules (StickerImporter.kt); then the user picks the pack they go into.
+  async function importStickers() {
+    const picked = await pick(["image/webp", "image/png", "image/jpeg"], true, { kind: "sticker", slot: "import" }).catch(() => null);
+    if (!picked || picked.canceled) {
+      if (!picked || picked.failed) say(t("pick.failed"), true);
+      return;
+    }
+    setBusy(true);
+    try {
+      const found = await importStickerFiles(picked.files);
+      if (found.still.length && found.animated.length) {
+        say(t("packs.importMixed"), true);
+      } else if (!found.still.length && !found.animated.length) {
+        say(t(found.reason?.includes("animated size") ? "packs.importAnimated" : "packs.importNone"), true);
+      } else {
+        const animated = found.animated.length > 0;
+        setImporting({ paths: animated ? found.animated : found.still, animated, failed: found.failed });
+      }
+    } catch {
+      say(t("error.generic"), true);
+    }
+    setBusy(false);
+  }
+
+  function importInto(pack) {
+    const job = importing;
+    setImporting(null);
+    act(async () => {
+      const room = pack ? PACK_MAX - pack.stickers.length : PACK_MAX;
+      const paths = job.paths.slice(0, room);
+      const done = pack
+        ? await stickerPackAdd(pack.id, paths, [], job.animated)
+        : await stickerPackCreate(t("packs.importedName"), paths, [], job.animated);
+      const skipped = job.failed + job.paths.length - paths.length;
+      say(
+        [t("packs.imported", { count: paths.length, name: done.name }), skipped ? t("packs.importSkipped", { count: skipped }) : ""]
+          .filter(Boolean)
+          .join(" "),
+      );
+    });
+  }
+
+  // Copies a pack's stickers to DCIM/Honvert/sticker-packs, named after the pack, so they can be kept, shared
+  // or imported again later.
+  async function savePack(pack) {
+    setBusy(true);
+    try {
+      // Any script is fine in a file name; only the characters file systems refuse are replaced.
+      const stem = pack.name.replace(/[\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "") || "pack";
+      let folder = "";
+      for (const [index, sticker] of pack.stickers.entries()) {
+        folder = await saveToDevice(sticker.path, `${stem}-${index + 1}.webp`, "image/webp", "sticker-packs");
+      }
+      say(t("packs.savedToPhone", { count: pack.stickers.length, folder }));
+    } catch {
+      say(t("error.generic"), true);
+    }
+    setBusy(false);
+  }
+
+  const importTargets = importing
+    ? packs.filter((pack) => pack.animated === importing.animated && pack.stickers.length < PACK_MAX)
+    : [];
 
   const others = moving
     ? packs.filter((pack) => pack.id !== moving.pack.id && pack.animated === moving.pack.animated && pack.stickers.length < PACK_MAX)
@@ -107,8 +193,15 @@ export default function Packs() {
 
       <ScrollView contentContainerStyle={styles.content}>
         {message ? <Notice tone={message.failed ? "danger" : "success"}>{message.text}</Notice> : null}
-        <Text style={type.small}>{t("packs.howTo")}</Text>
         {!apps.whatsapp && !apps.whatsappBusiness ? <Notice>{t("sticker.whatsappMissing")}</Notice> : null}
+        {/* The how-to lives behind the (i), so the screen shows the packs and not paragraphs. */}
+        <View style={styles.introRow}>
+          <FieldLabel label={t("packs.about")} info={[t("packs.howTo"), t("packs.tapSticker"), t("packs.importHint")].join("\n\n")} />
+          <Tappable label={t("packs.import")} disabled={busy} onPress={importStickers} innerStyle={styles.importButton} pressedStyle={{ opacity: 0.6 }}>
+            <Ionicons name="download-outline" size={18} color={colors.accent} />
+            <Mono color={colors.accent}>{t("packs.import")}</Mono>
+          </Tappable>
+        </View>
         {!packs.length ? <Text style={type.small}>{t("packs.empty")}</Text> : null}
 
         {packs.map((pack) => {
@@ -126,9 +219,17 @@ export default function Packs() {
                   </Mono>
                 </View>
                 {pack.inWhatsApp ? <Mono color={colors.success}>● {t("packs.inWhatsApp")}</Mono> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t("packs.more")} ${pack.name}`}
+                  hitSlop={8}
+                  style={styles.moreButton}
+                  onPress={() => setPackMenu(pack)}
+                >
+                  <Ionicons name="ellipsis-vertical" size={20} color={colors.text} />
+                </Pressable>
               </View>
 
-              <Text style={type.small}>{t("packs.tapSticker")}</Text>
               <View style={styles.grid}>
                 {pack.stickers.map((sticker, index) => (
                   <Tappable
@@ -158,10 +259,6 @@ export default function Packs() {
               {!pack.inWhatsApp && missing <= 0 && (apps.whatsapp || apps.whatsappBusiness) ? (
                 <Button label={t("sticker.addWhatsApp")} icon="add-circle-outline" onPress={() => act(() => sendPackToWhatsApp(pack, t, say))} />
               ) : null}
-              <View style={styles.row}>
-                <Button variant="ghost" label={t("packs.rename")} style={styles.flex} onPress={() => setRenaming({ pack, name: pack.name })} />
-                <Button variant="ghost" label={t("packs.delete")} style={styles.flex} onPress={() => setDeleting(pack)} />
-              </View>
               <Hairline />
             </View>
           );
@@ -229,31 +326,31 @@ export default function Packs() {
                 />
               </View>
 
-              {!selected.pack.animated ? (
-                <Button variant="ghost" label={t("packs.editImage")} icon="brush-outline" onPress={() => replaceSticker(selected, true)} />
-              ) : null}
-              <Button variant="ghost" label={t("packs.replace")} icon="swap-horizontal" onPress={() => replaceSticker(selected, false)} />
-              <Button
-                variant="ghost"
-                label={t("packs.setIcon")}
-                icon="image-outline"
-                onPress={() => change(() => stickerPackTray(selected.pack.id, selected.sticker.file))}
-              />
-              <Button
-                variant="ghost"
-                label={t("packs.moveToPack")}
-                icon="albums-outline"
-                onPress={() => {
-                  setMoving({ pack: selected.pack, sticker: selected.sticker });
-                  setSelected(null);
-                }}
-              />
-              <Button
-                variant="ghost"
-                label={t("packs.remove")}
-                icon="trash-outline"
-                onPress={() => change(() => stickerPackRemove(selected.pack.id, selected.sticker.file))}
-              />
+              <View>
+                {!selected.pack.animated ? (
+                  <ActionRow icon="brush-outline" label={t("packs.editImage")} onPress={() => replaceSticker(selected, true)} />
+                ) : null}
+                <ActionRow icon="swap-horizontal" label={t("packs.replace")} onPress={() => replaceSticker(selected, false)} />
+                <ActionRow
+                  icon="image-outline"
+                  label={t("packs.setIcon")}
+                  onPress={() => change(() => stickerPackTray(selected.pack.id, selected.sticker.file))}
+                />
+                <ActionRow
+                  icon="albums-outline"
+                  label={t("packs.moveToPack")}
+                  onPress={() => {
+                    setMoving({ pack: selected.pack, sticker: selected.sticker });
+                    setSelected(null);
+                  }}
+                />
+                <ActionRow
+                  icon="trash-outline"
+                  label={t("packs.remove")}
+                  danger
+                  onPress={() => change(() => stickerPackRemove(selected.pack.id, selected.sticker.file))}
+                />
+              </View>
             </ScrollView>
           ) : null}
         </View>
@@ -293,6 +390,74 @@ export default function Packs() {
               ) : (
                 <Text style={type.small}>{t("packs.noOtherPack")}</Text>
               )}
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
+
+      {/* A pack's own actions, out of the way until asked for. Any tap outside closes. */}
+      <Modal visible={!!packMenu} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setPackMenu(null)}>
+        <Pressable style={styles.scrim} onPress={() => setPackMenu(null)} accessibilityRole="button" accessibilityLabel={t("info.close")}>
+          {packMenu ? (
+            <View style={styles.sheet}>
+              <Mono color={colors.accent}>{packMenu.name}</Mono>
+              <View>
+                <ActionRow
+                  icon="create-outline"
+                  label={t("packs.rename")}
+                  onPress={() => {
+                    setRenaming({ pack: packMenu, name: packMenu.name });
+                    setPackMenu(null);
+                  }}
+                />
+                <ActionRow
+                  icon="save-outline"
+                  label={t("packs.saveToPhone")}
+                  disabled={busy}
+                  onPress={() => {
+                    savePack(packMenu);
+                    setPackMenu(null);
+                  }}
+                />
+                <ActionRow
+                  icon="trash-outline"
+                  label={t("packs.delete")}
+                  danger
+                  onPress={() => {
+                    setDeleting(packMenu);
+                    setPackMenu(null);
+                  }}
+                />
+              </View>
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
+
+      {/* Where imported stickers go: a new pack, or one of the same kind with room. */}
+      <Modal visible={!!importing} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setImporting(null)}>
+        <Pressable style={styles.scrim} onPress={() => setImporting(null)} accessibilityRole="button" accessibilityLabel={t("info.close")}>
+          {importing ? (
+            <View style={styles.sheet}>
+              <Mono color={colors.accent}>{t("packs.importInto", { count: importing.paths.length })}</Mono>
+              <Button label={t("sticker.saveNew")} icon="add-circle-outline" onPress={() => importInto(null)} />
+              {importTargets.map((pack) => (
+                <Tappable
+                  key={pack.id}
+                  label={pack.name}
+                  innerStyle={styles.packRow}
+                  pressedStyle={{ backgroundColor: colors.surface }}
+                  onPress={() => importInto(pack)}
+                >
+                  <Image source={{ uri: `${fileUri(pack.tray)}?v=${pack.version}` }} style={styles.tray} />
+                  <View style={styles.flex}>
+                    <Text style={type.bodyStrong} numberOfLines={1}>
+                      {pack.name}
+                    </Text>
+                    <Mono>{t("packs.count", { count: pack.stickers.length })}</Mono>
+                  </View>
+                </Tappable>
+              ))}
             </View>
           ) : null}
         </Pressable>
@@ -386,6 +551,18 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   row: { flexDirection: "row", gap: space.md },
+  introRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  importButton: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 44, paddingHorizontal: space.xs },
+  moreButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    minHeight: 48,
+    paddingHorizontal: space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
   scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: "center", padding: space.xl },
   sheetScroll: { flexGrow: 0, maxHeight: "92%" },
   sheet: {

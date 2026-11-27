@@ -38,7 +38,8 @@ import { BITRATE_AUDIO, estimateBytes, probeFile } from "../../engine/media";
 import { CATEGORIES, PDF_MODES, formatTime, parseTime } from "../../engine/options";
 import { pick, takeRestoredPick } from "../../engine/picker";
 import { startEdit, takeEdit } from "../../engine/editor";
-import { packTarget } from "../../engine/packTarget";
+import { clearPackTarget, packTarget } from "../../engine/packTarget";
+import { useOpen } from "../../core/navigation";
 import { parseEmojis } from "../../engine/sticker";
 import { useT } from "../../i18n";
 
@@ -75,7 +76,10 @@ function Converter({ kind, category }) {
   // Files picked just before Android restarted the app come back here (see engine/picker.js).
   const [restored] = useState(() => takeRestoredPick(kind));
   // Opened from "My sticker packs" to add stickers to a pack or replace one (see engine/packTarget.js).
-  const [packGoal] = useState(() => (kind === "sticker" ? packTarget() : null));
+  const [packGoal, setPackGoal] = useState(() => (kind === "sticker" ? packTarget() : null));
+  const appliedGoal = useRef(packGoal);
+  const openScreen = useOpen();
+  const openPacks = () => openScreen("packs", "/packs");
   const [options, setOptions] = useState(() => {
     if (restored?.tag.mode && category.modes?.[restored.tag.mode]) return { ...category.defaults, mode: restored.tag.mode };
     // A sticker from a pack already has its outline; another one would double it.
@@ -197,6 +201,20 @@ function Converter({ kind, category }) {
   // Back from the sticker editor: the edited picture takes the picked file's place.
   useFocusEffect(
     useCallback(() => {
+      // "My sticker packs" may have sent this screen a new errand (add to a pack, replace a sticker) or ended
+      // one; a sticker to replace comes in as the file to start from.
+      if (kind === "sticker") {
+        const goal = packTarget();
+        setPackGoal(goal);
+        if (goal && goal !== appliedGoal.current && goal.input) {
+          setFiles([goal.input]);
+          setOptions((previous) => ({ ...previous, outline: 0, cropRect: null }));
+          setResult(null);
+          setMessage("");
+          setStatus("idle");
+        }
+        appliedGoal.current = goal;
+      }
       const edited = takeEdit();
       if (!edited) return;
       setFiles([edited]);
@@ -459,7 +477,7 @@ function Converter({ kind, category }) {
             />
           ) : null}
           {sticker ? (
-            <Button variant="ghost" label={t("packs.title")} icon="albums-outline" onPress={() => router.push("/packs")} />
+            <Button variant="ghost" label={t("packs.title")} icon="albums-outline" onPress={openPacks} />
           ) : null}
         </Reveal>
 
@@ -545,6 +563,14 @@ function Converter({ kind, category }) {
                 {result.note ? <Notice>{t(result.note)}</Notice> : null}
                 {kind === "sticker" ? (
                   <StickerActions
+                    goal={packGoal}
+                    onGoalDone={(replaced) => {
+                      clearPackTarget();
+                      setPackGoal(null);
+                      appliedGoal.current = null;
+                      if (replaced) openPacks();
+                    }}
+                    onOpenPacks={openPacks}
                     outputs={result.outputs}
                     target={options.target}
                     emojis={parseEmojis(options.emoji)}
