@@ -59,6 +59,12 @@ export const stickerPackAdd = (id, paths, emojis, animated) => Native.stickerPac
 export const stickerPackRemove = (id, file) => Native.stickerPackRemove(id, file);
 export const stickerPackRename = (id, name) => Native.stickerPackRename(id, name);
 export const stickerPackMove = (id, file, delta) => Native.stickerPackMove(id, file, delta);
+export const stickerPackMoveTo = (id, file, index) => Native.stickerPackMoveTo(id, file, index);
+// A new picture in a sticker's place (same position and emoji). Throws "mixed" for the wrong kind.
+export const stickerPackReplace = (id, file, path, animated) => Native.stickerPackReplace(id, file, path, animated);
+export const stickerPackEmojis = (id, file, emojis) => Native.stickerPackEmojis(id, file, emojis);
+// Moves a sticker to the end of another pack. Throws "mixed", "full" or "last sticker".
+export const stickerPackTransfer = (id, file, targetId) => Native.stickerPackTransfer(id, file, targetId);
 export const stickerPackTray = (id, file) => Native.stickerPackTray(id, file);
 export const stickerPackDelete = (id) => Native.stickerPackDelete(id);
 export const stickerPackToWhatsApp = (id) => Native.stickerPackToWhatsApp(id);

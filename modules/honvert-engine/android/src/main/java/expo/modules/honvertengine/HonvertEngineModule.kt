@@ -451,6 +451,22 @@ class HonvertEngineModule : Module() {
       val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
       packMap(context, StickerPacks.move(context, id, file, delta))
     }
+    AsyncFunction("stickerPackMoveTo") { id: String, file: String, index: Int ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.moveTo(context, id, file, index))
+    }
+    AsyncFunction("stickerPackReplace") { id: String, file: String, path: String, animated: Boolean ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.replace(context, id, file, path, animated))
+    }
+    AsyncFunction("stickerPackEmojis") { id: String, file: String, emojis: List<String> ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.setEmojis(context, id, file, emojis))
+    }
+    AsyncFunction("stickerPackTransfer") { id: String, file: String, targetId: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
+      packMap(context, StickerPacks.transfer(context, id, file, targetId))
+    }
     AsyncFunction("stickerPackTray") { id: String, file: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("app context not ready")
       packMap(context, StickerPacks.setTray(context, id, file))

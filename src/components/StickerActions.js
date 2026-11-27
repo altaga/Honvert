@@ -5,12 +5,14 @@ import {
   stickerApps,
   stickerPackAdd,
   stickerPackCreate,
+  stickerPackReplace,
   stickerPacks,
   stickerPackToWhatsApp,
   stickerSendToTelegram,
 } from "../../modules/honvert-engine";
 import { colors, radius, space, type } from "../core/theme";
 import { fileUri } from "../engine/jobs";
+import { clearPackTarget, fitsTarget, packTarget } from "../engine/packTarget";
 import { useT } from "../i18n";
 import { Button, Mono, Notice, Tappable } from "./ui";
 
@@ -75,6 +77,8 @@ export function StickerActions({ outputs, target, emojis, packName, onMessage })
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [apps] = useState(() => safe(stickerApps, {}));
+  // Set when "My sticker packs" opened this screen to add to a pack or replace a sticker.
+  const [goal, setGoal] = useState(packTarget);
 
   const run = async (work) => {
     setBusy(true);
@@ -92,10 +96,42 @@ export function StickerActions({ outputs, target, emojis, packName, onMessage })
     if (!set.ok) return <Notice>{t(set.reason === "mixed" ? "sticker.packMixed" : "packs.full")}</Notice>;
     const packs = choosing ? safe(stickerPacks, []) : [];
     const fits = packs.filter((pack) => pack.animated === set.animated && pack.stickers.length + set.paths.length <= PACK_MAX);
+    const toGoal = () =>
+      run(async () => {
+        if (goal.kind === "replace") {
+          await stickerPackReplace(goal.pack.id, goal.file, set.paths[0], set.animated);
+          clearPackTarget();
+          setGoal(null);
+          // Back to "My sticker packs", which shows the new picture.
+          router.back();
+        } else {
+          const updated = await stickerPackAdd(goal.pack.id, set.paths, emojis, set.animated);
+          clearPackTarget();
+          setGoal(null);
+          await afterSave(updated, t, onMessage, apps);
+        }
+      });
     return (
       <View style={styles.actions}>
+        {goal && fitsTarget(goal, set) ? (
+          <Button
+            label={
+              goal.kind === "replace"
+                ? t("packs.replaceHere", { index: goal.index + 1, name: goal.pack.name })
+                : t("packs.addHere", { name: goal.pack.name })
+            }
+            icon={goal.kind === "replace" ? "swap-horizontal" : "add-circle-outline"}
+            disabled={busy}
+            onPress={toGoal}
+          />
+        ) : goal ? (
+          <Notice>
+            {t(goal.pack.animated !== set.animated ? (goal.pack.animated ? "packs.needAnimated" : "packs.needStill") : "packs.replaceOne")}
+          </Notice>
+        ) : null}
         <Text style={type.small}>{t("packs.howTo")}</Text>
         <Button
+          variant={goal ? "ghost" : "primary"}
           label={t("sticker.saveNew")}
           icon="add-circle-outline"
           disabled={busy}

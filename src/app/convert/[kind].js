@@ -38,6 +38,7 @@ import { BITRATE_AUDIO, estimateBytes, probeFile } from "../../engine/media";
 import { CATEGORIES, PDF_MODES, formatTime, parseTime } from "../../engine/options";
 import { pick, takeRestoredPick } from "../../engine/picker";
 import { startEdit, takeEdit } from "../../engine/editor";
+import { packTarget } from "../../engine/packTarget";
 import { parseEmojis } from "../../engine/sticker";
 import { useT } from "../../i18n";
 
@@ -73,10 +74,18 @@ function Converter({ kind, category }) {
 
   // Files picked just before Android restarted the app come back here (see engine/picker.js).
   const [restored] = useState(() => takeRestoredPick(kind));
-  const [options, setOptions] = useState(() =>
-    restored?.tag.mode && category.modes?.[restored.tag.mode] ? { ...category.defaults, mode: restored.tag.mode } : category.defaults,
-  );
-  const [files, setFiles] = useState(() => (restored && restored.tag.slot !== "reference" ? restored.files : []));
+  // Opened from "My sticker packs" to add stickers to a pack or replace one (see engine/packTarget.js).
+  const [packGoal] = useState(() => (kind === "sticker" ? packTarget() : null));
+  const [options, setOptions] = useState(() => {
+    if (restored?.tag.mode && category.modes?.[restored.tag.mode]) return { ...category.defaults, mode: restored.tag.mode };
+    // A sticker from a pack already has its outline; another one would double it.
+    if (packGoal?.input) return { ...category.defaults, outline: 0 };
+    return category.defaults;
+  });
+  const [files, setFiles] = useState(() => {
+    if (restored && restored.tag.slot !== "reference") return restored.files;
+    return packGoal?.input ? [packGoal.input] : [];
+  });
   const [info, setInfo] = useState(null);
   const [status, setStatus] = useState("idle");
   const [progress, setProgress] = useState(0);
@@ -422,6 +431,13 @@ function Converter({ kind, category }) {
             title={t("section.file")}
             trailing={files.length ? <Mono color={colors.success}>● {t("file.ready")}</Mono> : null}
           />
+          {packGoal ? (
+            <Notice>
+              {packGoal.kind === "replace"
+                ? t("packs.replacing", { index: packGoal.index + 1, name: packGoal.pack.name })
+                : t("packs.adding", { name: packGoal.pack.name })}
+            </Notice>
+          ) : null}
           <FileDrop
             files={files}
             hint={t(acceptKey)}

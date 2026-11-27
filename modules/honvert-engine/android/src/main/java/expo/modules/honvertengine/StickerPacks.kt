@@ -73,7 +73,7 @@ object StickerPacks {
 
   private fun add(context: Context, pack: Pack, stickerPaths: List<String>, emojis: List<String>): Pack {
     val dir = folder(context, pack.identifier)
-    var next = (pack.stickers.mapNotNull { it.file.substringBefore('.').toIntOrNull() }.maxOrNull() ?: 0) + 1
+    var next = nextNumber(pack)
     val added = stickerPaths.map { path ->
       val fileName = "${next++}.webp"
       File(path).copyTo(File(dir, fileName), overwrite = true)
@@ -100,12 +100,60 @@ object StickerPacks {
   /** Moves a sticker [delta] places (-1 left, +1 right). The order is the order WhatsApp shows. */
   fun move(context: Context, identifier: String, fileName: String, delta: Int): Pack {
     val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    val from = pack.stickers.indexOfFirst { it.file == fileName }
+    if (from < 0) throw IllegalArgumentException("no sticker")
+    return moveTo(context, identifier, fileName, from + delta)
+  }
+
+  /** Moves a sticker to place [index] (0 is the start; past the end means the end). */
+  fun moveTo(context: Context, identifier: String, fileName: String, index: Int): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
     val list = pack.stickers.toMutableList()
     val from = list.indexOfFirst { it.file == fileName }
     if (from < 0) throw IllegalArgumentException("no sticker")
-    val to = (from + delta).coerceIn(0, list.size - 1)
-    list.add(to, list.removeAt(from))
+    list.add(index.coerceIn(0, list.size - 1), list.removeAt(from))
     return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), list, pack.trayFrom))
+  }
+
+  /**
+   * Puts a new picture in a sticker's place, keeping its position and emoji (and the pack icon, if it was made
+   * from it). The new file gets a new name, so WhatsApp cannot show its cached copy of the old one.
+   */
+  fun replace(context: Context, identifier: String, fileName: String, newPath: String, animated: Boolean): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    if (pack.animated != animated) throw IllegalStateException("mixed")
+    val old = pack.stickers.firstOrNull { it.file == fileName } ?: throw IllegalArgumentException("no sticker")
+    val dir = folder(context, identifier)
+    val next = "${nextNumber(pack)}.webp"
+    File(newPath).copyTo(File(dir, next), overwrite = true)
+    File(dir, fileName).delete()
+    val stickers = pack.stickers.map { if (it === old) Sticker(next, old.emojis) else it }
+    val trayFrom = if (pack.trayFrom == fileName) next else pack.trayFrom
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), stickers, trayFrom))
+  }
+
+  /** The 1 to 3 emoji a sticker is filed under in WhatsApp's search. */
+  fun setEmojis(context: Context, identifier: String, fileName: String, emojis: List<String>): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    if (pack.stickers.none { it.file == fileName }) throw IllegalArgumentException("no sticker")
+    val stickers = pack.stickers.map { if (it.file == fileName) Sticker(it.file, cleanEmojis(emojis)) else it }
+    return save(context, Pack(pack.identifier, pack.name, pack.animated, bump(pack.version), stickers, pack.trayFrom))
+  }
+
+  /**
+   * Moves a sticker into another pack (to its end), with its emoji. Throws "mixed" between still and animated
+   * packs, "full" when the other pack has 30, and "last sticker" when it is the only one left in its pack.
+   */
+  fun transfer(context: Context, identifier: String, fileName: String, targetId: String): Pack {
+    val pack = find(context, identifier) ?: throw IllegalArgumentException("no pack")
+    val target = find(context, targetId) ?: throw IllegalArgumentException("no pack")
+    val sticker = pack.stickers.firstOrNull { it.file == fileName } ?: throw IllegalArgumentException("no sticker")
+    if (target.identifier == pack.identifier) return pack
+    if (target.animated != pack.animated) throw IllegalStateException("mixed")
+    if (target.stickers.size >= MAX_STICKERS) throw IllegalStateException("full")
+    if (pack.stickers.size <= 1) throw IllegalStateException("last sticker")
+    add(context, target, listOf(File(folder(context, identifier), fileName).path), sticker.emojis)
+    return remove(context, identifier, fileName)
   }
 
   /** Makes the pack's icon from one of its stickers. */
@@ -143,6 +191,9 @@ object StickerPacks {
     }
     return if (answered) false else null
   }
+
+  // Sticker files are numbered 1.webp, 2.webp, ...; a new one takes the next number, never a reused one.
+  private fun nextNumber(pack: Pack) = (pack.stickers.mapNotNull { it.file.substringBefore('.').toIntOrNull() }.maxOrNull() ?: 0) + 1
 
   // WhatsApp re-reads a pack when this number changes.
   private fun bump(version: String) = ((version.toIntOrNull() ?: 0) + 1).toString()
