@@ -5,10 +5,46 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+  <!-- Lets Honvert see whether WhatsApp, WhatsApp Business and Telegram are installed, to hand them stickers. -->
+  <queries>
+    <package android:name="com.whatsapp" />
+    <package android:name="com.whatsapp.w4b" />
+    <package android:name="org.telegram.messenger" />
+    <intent>
+      <action android:name="com.whatsapp.intent.action.ENABLE_STICKER_PACK" />
+    </intent>
+    <intent>
+      <action android:name="org.telegram.messenger.CREATE_STICKER_PACK" />
+    </intent>
+  </queries>
+
   <application>
     <service
       android:name="expo.modules.honvertengine.ConversionService"
       android:exported="false"
       android:foregroundServiceType="dataSync" />
+    <!-- See-through host for the system file picker; survives the app being killed while it is open. -->
+    <activity
+      android:name="expo.modules.honvertengine.PickerActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    <!-- Sticker packs for WhatsApp (StickerProvider.kt). Only apps holding WhatsApp's own permission can read it. -->
+    <provider
+      android:name="expo.modules.honvertengine.StickerProvider"
+      android:authorities="${applicationId}.stickers"
+      android:enabled="true"
+      android:exported="true"
+      android:readPermission="com.whatsapp.sticker.READ" />
+    <!-- Hands finished files to viewer apps (photos, video player, PDF viewer) without storage permissions. -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.honvert.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/honvert_file_paths" />
+    </provider>
   </application>
 </manifest>

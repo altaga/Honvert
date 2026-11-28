@@ -22,6 +22,8 @@ export default function RootLayout() {
             <Stack.Screen name="index" />
             <Stack.Screen name="settings" />
             <Stack.Screen name="licenses" />
+            <Stack.Screen name="packs" />
+            <Stack.Screen name="sticker-editor" />
             <Stack.Screen name="convert/[kind]" />
             <Stack.Screen name="+not-found" />
           </Stack>

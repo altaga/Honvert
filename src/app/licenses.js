@@ -6,7 +6,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DisclosureRow, Hairline, Mono, SectionHeader } from "../components/ui";
 import { colors, fonts, space, type } from "../core/theme";
 import { useT } from "../i18n";
-import { FFMPEG_KIT_VERSION, FFMPEG_VERSION, NOTICES } from "../legal/third-party-notices";
+import { APP_NOTICES } from "../legal/app-notices";
+import { FFMPEG_KIT_VERSION, FFMPEG_VERSION, NOTICES as FFMPEG_NOTICES } from "../legal/third-party-notices";
+
+const NOTICES = [...FFMPEG_NOTICES, ...APP_NOTICES];
 
 const logo = require("../assets/logo-mark.png");
 
@@ -46,7 +49,7 @@ export default function Licenses() {
           </Pressable>
           <Image source={logo} style={{ width: 26, height: 26, borderRadius: 4 }} accessibilityIgnoresInvertColors />
         </View>
-        <Text style={type.title}>{t("licenses.title")}</Text>
+        <Text style={type.title} accessibilityRole="header">{t("licenses.title")}</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: space.xxl }}>

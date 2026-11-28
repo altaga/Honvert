@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useEffect } from "react";
-import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Modal, PixelRatio, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
   Easing,
-  FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -20,10 +20,8 @@ const tap = () => {
   if (prefs.haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 };
 
-// Built once at module scope: one entering builder per stagger step, not one per render.
-const RISE = Array.from({ length: 12 }, (_, step) =>
-  FadeInDown.duration(380).delay(step * 60).easing(Easing.out(Easing.cubic)),
-);
+const RISE = { duration: 380, easing: Easing.out(Easing.cubic) };
+const RISE_STEP_MS = 60;
 const SPRING = { damping: 18, stiffness: 420, mass: 0.6 };
 
 export function formatBytes(bytes) {
@@ -43,17 +41,26 @@ export function iconFor(mime = "") {
 }
 
 // Entrance: content rises 10px and fades in, staggered by index. Skipped when reduce-motion is on.
+// It animates opacity and a transform only. Reanimated's layout "entering" animations can keep a view at the
+// position it had when the animation started, so a section above that grew (a format list wrapping onto a
+// second line on a narrow phone) left the next section drawn on top of it.
 export function Reveal({ index = 0, style, children }) {
   const reduced = useReducedMotion();
-  return (
-    <Animated.View entering={reduced ? undefined : RISE[Math.min(index, RISE.length - 1)]} style={style}>
-      {children}
-    </Animated.View>
-  );
+  const progress = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) return;
+    progress.value = withDelay(Math.min(index, 11) * RISE_STEP_MS, withTiming(1, RISE));
+  }, [index, progress, reduced]);
+  const rise = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 10 }],
+  }));
+  return <Animated.View style={[style, rise]}>{children}</Animated.View>;
 }
 
 // A press target with a spring scale. The outer view takes layout styles; the inner Pressable handles touches.
-export function Tappable({ onPress, disabled, label, role = "button", state, style, innerStyle, pressedStyle, children }) {
+// `dimDisabled` fades a disabled control; controls with their own disabled look turn it off.
+export function Tappable({ onPress, disabled, dimDisabled = true, label, role = "button", state, style, innerStyle, pressedStyle, children }) {
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -77,7 +84,7 @@ export function Tappable({ onPress, disabled, label, role = "button", state, sty
           tap();
           onPress?.();
         }}
-        style={({ pressed }) => [innerStyle, pressed && !disabled && pressedStyle, disabled && { opacity: 0.35 }]}
+        style={({ pressed }) => [innerStyle, pressed && !disabled && pressedStyle, disabled && dimDisabled && { opacity: 0.35 }]}
       >
         {children}
       </Pressable>
@@ -103,7 +110,7 @@ export function SectionHeader({ index, title, trailing }) {
   return (
     <View style={styles.sectionHeader}>
       {index ? <Mono color={colors.accent}>{index}</Mono> : null}
-      <Mono color={colors.text} style={styles.flex}>
+      <Mono color={colors.text} style={styles.flex} accessibilityRole="header">
         {title}
       </Mono>
       {trailing}
@@ -114,16 +121,19 @@ export function SectionHeader({ index, title, trailing }) {
 export function Button({ label, onPress, variant = "primary", icon, disabled, style }) {
   const { noCase } = useT();
   const primary = variant === "primary";
-  const ink = primary ? colors.accentInk : colors.text;
+  // A disabled primary button turns neutral with readable text, instead of a faded blue nobody can read.
+  const off = primary && disabled;
+  const ink = off ? colors.muted : primary ? colors.accentInk : colors.text;
 
   return (
     <Tappable
       label={label}
       onPress={onPress}
       disabled={disabled}
+      dimDisabled={!primary}
       state={{ disabled: !!disabled }}
       style={style}
-      innerStyle={[styles.button, primary ? { backgroundColor: colors.accent } : styles.buttonGhost]}
+      innerStyle={[styles.button, off ? styles.buttonOff : primary ? { backgroundColor: colors.accent } : styles.buttonGhost]}
       pressedStyle={{ opacity: 0.9 }}
     >
       {icon ? <Ionicons name={icon} size={18} color={ink} /> : null}
@@ -134,11 +144,42 @@ export function Button({ label, onPress, variant = "primary", icon, disabled, st
   );
 }
 
-export function OptionGroup({ label, choices, value, onChange }) {
+// A setting's label with an optional "i" button. Tapping it shows, under the label, what the setting does.
+export function FieldLabel({ label, info }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  if (!info) return <Mono>{label}</Mono>;
+  const close = () => setOpen(false);
+  return (
+    <View style={styles.fieldLabelRow}>
+      <Mono>{label}</Mono>
+      <Tappable
+        label={`${t("info.about")} ${label}`}
+        state={{ expanded: open }}
+        onPress={() => setOpen(true)}
+        innerStyle={styles.infoButton}
+        pressedStyle={{ opacity: 0.6 }}
+      >
+        <Ionicons name="information-circle-outline" size={20} color={colors.accent} />
+      </Tappable>
+      {/* The explanation floats over the screen; any tap, or Back, closes it. */}
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
+        <Pressable style={styles.infoScrim} onPress={close} accessibilityRole="button" accessibilityLabel={t("info.close")}>
+          <View style={styles.infoCard}>
+            <Mono color={colors.accent}>{label}</Mono>
+            <Text style={styles.infoText}>{info}</Text>
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+export function OptionGroup({ label, info, choices, value, onChange }) {
   const { t } = useT();
   return (
     <View style={styles.group}>
-      <Mono>{label}</Mono>
+      <FieldLabel label={label} info={info} />
       <View style={styles.optionRow}>
         {choices.map((choice) => {
           const selected = choice.value === value;
@@ -160,6 +201,65 @@ export function OptionGroup({ label, choices, value, onChange }) {
             </Tappable>
           );
         })}
+      </View>
+    </View>
+  );
+}
+
+// One labeled text field. `secure` hides the text (passwords).
+export function TextField({ label, info, value, onChange, hint, secure, keyboard }) {
+  return (
+    <View style={styles.group}>
+      <FieldLabel label={label} info={info} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={hint}
+        placeholderTextColor={colors.muted}
+        secureTextEntry={secure}
+        keyboardType={keyboard ?? "default"}
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={styles.field}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
+// Start and end times typed as m:ss. Empty start means the beginning; empty end means the end of the file.
+export function TimeRange({ label, info, startLabel, endLabel, startMs, endMs, parse, format, onChange }) {
+  const [start, setStart] = useState(startMs ? format(startMs) : "");
+  const [end, setEnd] = useState(endMs ? format(endMs) : "");
+  return (
+    <View style={styles.group}>
+      <FieldLabel label={label} info={info} />
+      <View style={styles.timeRow}>
+        <TextInput
+          value={start}
+          onChangeText={(text) => {
+            setStart(text);
+            onChange(parse(text), parse(end));
+          }}
+          placeholder={startLabel}
+          placeholderTextColor={colors.muted}
+          keyboardType="numbers-and-punctuation"
+          style={[styles.field, styles.flex]}
+          accessibilityLabel={startLabel}
+        />
+        <Mono>→</Mono>
+        <TextInput
+          value={end}
+          onChangeText={(text) => {
+            setEnd(text);
+            onChange(parse(start), parse(text));
+          }}
+          placeholder={endLabel}
+          placeholderTextColor={colors.muted}
+          keyboardType="numbers-and-punctuation"
+          style={[styles.field, styles.flex]}
+          accessibilityLabel={endLabel}
+        />
       </View>
     </View>
   );
@@ -209,13 +309,14 @@ export function FileDrop({ files, hint, meta, multiple, disabled, onPress }) {
           <Ionicons name="add" size={26} color={colors.accentInk} />
         </View>
         <Text style={type.heading}>{multiple ? t("file.chooseMany") : t("file.choose")}</Text>
-        <Mono>{hint}</Mono>
+        <Mono>{keepSeparators(hint)}</Mono>
       </Tappable>
     );
   }
 
   const first = files[0];
-  const title = multiple ? t("file.count", { count: files.length }) : first.name;
+  const countLabel = files.length === 1 ? t("file.count.one") : t("file.count", { count: files.length });
+  const title = multiple ? countLabel : first.name;
   const subtitle = multiple
     ? files
         .slice(0, 2)
@@ -279,6 +380,9 @@ export function Notice({ tone = "info", children }) {
   );
 }
 
+// "JPG · PNG · WEBP" with each dot glued to the word before it, so a wrapped line never starts with a dot.
+export const keepSeparators = (text = "") => text.replace(/ · /g, " · ");
+
 export function CategoryRow({ icon, title, subtitle, formats, onPress }) {
   return (
     <Tappable label={title} onPress={onPress} innerStyle={styles.categoryRow} pressedStyle={{ backgroundColor: colors.surface }}>
@@ -290,14 +394,17 @@ export function CategoryRow({ icon, title, subtitle, formats, onPress }) {
         <Text style={type.small} numberOfLines={2}>
           {subtitle}
         </Text>
-        <Mono>{formats}</Mono>
+        <Mono>{keepSeparators(formats)}</Mono>
       </View>
       <Ionicons name="arrow-forward" size={22} color={colors.accent} />
     </Tappable>
   );
 }
 
-export function OutputRow({ name, mime, path, size, onPress, label }) {
+// A finished file: tapping the row (or its open icon) opens it in a viewer app. The other icons save a copy
+// into a folder the user picks, or share it.
+export function OutputRow({ name, mime, path, size, onPress, onShare, onDownload, label }) {
+  const { t } = useT();
   const ext = name.split(".").pop()?.toUpperCase();
   return (
     <Tappable label={label} onPress={onPress} innerStyle={styles.outputRow} pressedStyle={{ backgroundColor: colors.surface }}>
@@ -308,13 +415,41 @@ export function OutputRow({ name, mime, path, size, onPress, label }) {
         </Text>
         <Mono>{`${ext} · ${formatBytes(size)}`}</Mono>
       </View>
-      <Ionicons name="share-outline" size={22} color={colors.accent} />
+      <Tappable label={`${t("action.open")}: ${name}`} onPress={onPress} innerStyle={styles.rowAction}>
+        <Ionicons name="open-outline" size={22} color={colors.accent} />
+      </Tappable>
+      {onDownload ? (
+        <Tappable label={`${t("action.download")}: ${name}`} onPress={onDownload} innerStyle={styles.rowAction}>
+          <Ionicons name="download-outline" size={22} color={colors.accent} />
+        </Tappable>
+      ) : null}
+      <Tappable label={`${t("action.share")}: ${name}`} onPress={onShare} innerStyle={styles.rowAction}>
+        <Ionicons name="share-social-outline" size={22} color={colors.accent} />
+      </Tappable>
     </Tappable>
   );
 }
 
+// Android's minimum touch target, and the padding that brings a 20 dp icon up to it.
+const MIN_TOUCH = 48;
+const TOUCH_PAD = (MIN_TOUCH - 20) / 2;
+
 const styles = StyleSheet.create({
+  fieldLabelRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  // 48 dp touch target (Android's minimum) around a 20 dp icon, without pushing the label away.
+  infoButton: { padding: TOUCH_PAD, margin: -TOUCH_PAD },
+  infoText: { ...type.body, color: colors.text },
+  infoScrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: "center", padding: space.xl },
+  infoCard: {
+    gap: space.md,
+    padding: space.xl,
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius,
+  },
   flex: { flex: 1 },
+  rowAction: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
   noCase: { letterSpacing: 0, textTransform: "none", fontSize: 16 },
   hairline: { height: StyleSheet.hairlineWidth },
   sectionHeader: {
@@ -335,6 +470,7 @@ const styles = StyleSheet.create({
     borderRadius: radius,
   },
   buttonGhost: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: "transparent" },
+  buttonOff: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surfaceHigh },
   buttonLabel: {
     fontFamily: type.heading.fontFamily,
     fontWeight: "700",
@@ -346,7 +482,7 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   optionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   option: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH,
     minWidth: 52,
     paddingHorizontal: space.lg,
     alignItems: "center",
@@ -357,6 +493,16 @@ const styles = StyleSheet.create({
   },
   optionSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
   optionLabel: { fontFamily: type.body.fontFamily, fontWeight: "600", fontSize: 16 },
+  field: {
+    ...type.body,
+    color: colors.text,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius,
+    paddingHorizontal: space.lg,
+  },
+  timeRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   disclosure: {
     flexDirection: "row",
     alignItems: "center",
