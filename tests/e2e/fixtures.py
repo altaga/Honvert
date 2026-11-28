@@ -95,11 +95,12 @@ pdf("doc3.pdf", 3)
 pdf("doc2.pdf", 2)
 
 
-def avi(name, width, height, fps, seconds):
-    """A small AVI: MJPEG frames and 16-bit stereo PCM, written by hand so no encoder is needed."""
+def avi(name, width, height, fps, seconds, noise=False):
+    """A small AVI: MJPEG frames and 16-bit stereo PCM, written by hand so no encoder is needed. With `noise`, every
+    frame is new random colour: the hardest thing to compress, the worst case for a sticker's byte limit."""
     jpegs = []
     for index in range(fps * seconds):
-        frame = picture(width, height)
+        frame = Image.frombytes("RGB", (width, height), os.urandom(width * height * 3)) if noise else picture(width, height)
         ImageDraw.Draw(frame).rectangle([index * width // (fps * seconds), height - 60, index * width // (fps * seconds) + 50, height - 10], fill=(255, 40, 40))
         buffer = io.BytesIO()
         frame.save(buffer, "JPEG", quality=80)
@@ -137,6 +138,8 @@ def avi(name, width, height, fps, seconds):
 
 # 1280x720, 4 seconds, with sound: the source for the video and audio-extraction tests.
 avi("clip.avi", 1280, 720, 10, 4)
+# 10 seconds of noise: a sticker has to fit WhatsApp's limit whatever the video is.
+avi("noise.avi", 320, 240, 15, 10, noise=True)
 
 # Damaged files for the repair tool: cut short, or with a broken structure.
 open(path("cut.jpg"), "wb").write(open(path("photo.jpg"), "rb").read()[:-4000])
