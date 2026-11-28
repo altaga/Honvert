@@ -766,6 +766,14 @@ session({
     },
   ],
 });
+// Pure noise, 10 s with text: whatever the video, the sticker must come out under WhatsApp's limit.
+session({
+  kind: "sticker",
+  location: "internal",
+  folder: "m-video",
+  files: ["noise.avi"],
+  variants: [{ name: "WhatsApp animated from 10 s of noise", set: [["text", T("opt.text"), "batums"]], reset: [["text", T("opt.text"), ""]], check: whatsappSticker({ animated: true }) }],
+});
 session({ kind: "sticker", location: "internal", folder: "m-video", files: ["anim.gif"], variants: [{ name: "WhatsApp animated from a GIF", check: whatsappSticker({ animated: true }) }] });
 session({ kind: "sticker", location: "sd", folder: "m-image", files: ["photo.jpg"], variants: [{ name: "from the SD card", check: whatsappSticker({ animated: false }) }] });
 session({
@@ -797,13 +805,13 @@ session({ kind: "repair", location: "sd", folder: "m-repair", files: ["cut.mp3"]
 
 // ---------------------------------------------------------------- setup and run
 function pushFixtures() {
-  if (!fs.existsSync(path.join(fixtures, "clip.avi"))) {
+  if (!fs.existsSync(path.join(fixtures, "noise.avi"))) {
     log(`building fixtures in ${fixtures}`);
     python("fixtures.py", fixtures);
   }
   const groups = {
     "m-image": ["photo.jpg", "photo.png", "photo.webp", "photo.bmp", "photo.tiff", "photo.heic", "photo.avif", "anim.gif", "photo-exif6.jpg", "huge.jpg", "huge.webp"],
-    "m-video": ["clip.avi", "anim.gif"],
+    "m-video": ["clip.avi", "anim.gif", "noise.avi"],
     "m-audio": ["tone.wav", "tone.mp3"],
     "m-pdf": ["doc3.pdf", "doc2.pdf"],
     "m-repair": ["cut.jpg", "prefixed.jpg", "cut.png", "cut.gif", "badxref.pdf", "cut.zip", "cut.docx", "cut.mp3"],

@@ -430,8 +430,10 @@ async function runSticker(files, options, ctx) {
   if (ctx.control.cancelled) throw new JobCancelled();
   if (!(await FileSystem.readDirectoryAsync(toUri(frames))).length) throw new EngineError("error.corrupt", "no frames");
   const output = outputPath(input, "webp");
+  // Frame times are whole milliseconds; rounding down keeps a 10 s clip at 10 s or less (67 ms x 150 is 10.05 s,
+  // over WhatsApp's limit), at most 1% faster.
   await encodeSticker(() =>
-    stickerAnimated(frames, output, Math.round(1000 / options.fps), LIMITS.whatsapp.animatedBytes, STICKER_SIZE),
+    stickerAnimated(frames, output, Math.floor(1000 / options.fps), LIMITS.whatsapp.animatedBytes, STICKER_SIZE),
   );
   await FileSystem.deleteAsync(toUri(frames), { idempotent: true });
   return { outputs: [{ path: output, mime: MIME.webp, sticker: { target: "whatsapp", animated: true } }], note: null };
