@@ -57,7 +57,7 @@ Archivos de publicación: `docs/store/`. Firma: `docs/store/SIGNING.md`. Respues
 ## Tienda
 
 - [x] Textos en inglés y español (`listing.md`), con los límites de Play revisados (nombre, descripción corta y larga).
-- [x] Icono 512×512 (`graphics/icon-512.png`), gráfico de funciones 1024×500 (`graphics/feature-graphic-1024x500.png`) y 4 capturas de 1080×2160 (`graphics/screenshots/`), con relación 2:1, que Play acepta.
+- [x] Icono 512×512 (`graphics/icon-512.png`), gráfico de funciones 1024×500 (`graphics/feature-graphic-1024x500.png`) y 6 capturas de 1080×2160 (`graphics/screenshots/`: inicio, herramientas, Stickers, paquetes, editor y Reparar), con relación 2:1, que Play acepta. Las capturas usan dibujos originales hechos para la tienda, sin imágenes de terceros.
 - [ ] **Tuyo:** revisar el nombre "Honvert". Una búsqueda web no encontró conflicto directo, pero hushvert es un conversor de privacidad del mismo nicho con un nombre parecido. Revisa USPTO, EUIPO y WIPO a mano y confirma el dominio en un registrador.
 - [ ] **Tuyo:** si la cuenta es personal y nueva, Play exige una prueba cerrada con 12 testers durante 14 días antes de producción. Confírmalo en la consola.
 

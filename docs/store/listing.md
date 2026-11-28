@@ -8,35 +8,46 @@ Textos listos para pegar en Play Console. Los límites de Play están entre par�
 Honvert: Offline Converter
 
 **Short description (80):**
-Convert images, GIFs, audio, video and PDFs on your phone. Offline, no ads.
+Convert images, video, audio and PDFs, make stickers and repair files offline
 
 **Full description (4000):**
 
-Honvert converts your files right on your phone: images, GIFs, audio, video and PDFs. Everything is processed on your device.
+Honvert converts, repairs and turns your files into stickers right on your phone: images, GIFs, audio, video and PDFs. Everything is processed on your device.
 
 YOUR FILES NEVER LEAVE YOUR PHONE
 - The app does not request the Internet permission, so it cannot upload or send your files.
 - No accounts, no sign-in, no ads, no tracking, no subscriptions.
 - Works offline, anywhere.
 
-WHAT YOU CAN DO
-- Images: convert between JPG, PNG, WebP, TIFF, BMP and ICO, from HEIC and AVIF too. Adjust quality, resize by percentage or exact pixels, crop with a box you drag, rotate and mirror. Location and camera data are removed. Convert many at once.
-- GIF: make GIFs from videos or existing GIFs. Set the frame rate, width, speed, crop, colors, repeat count, reverse or boomerang, and cut a time range.
-- Audio: convert between MP3, M4A, AAC, OPUS, OGG, WAV, FLAC and ALAC, or pull the sound out of a video. Set the bitrate and speed, cut a time range, switch to mono, even out the volume, and edit title, artist, album and year.
-- Video: convert to MP4, MKV, MOV, AVI or WebM, up to 4K. Choose the resolution, quality, frame rate and speed, crop with a box, rotate, mirror, cut a time range, and keep or remove the audio.
-- Stickers: turn photos, GIFs and short videos into stickers for WhatsApp (still or animated, packs of 3 to 30 with one tap), Telegram (pictures and video stickers) and other sticker apps, with the recommended white outline. It also prepares the video for WhatsApp's new stickers with sound. WAStickerApps
-- PDF: turn images into a PDF, merge, split, extract, reorder, delete or rotate pages, export pages as JPG or PNG, compress, add a watermark, and add or remove a password.
+STICKERS FOR WHATSAPP, TELEGRAM AND MORE
+- Turn photos, GIFs and short videos into stickers: still or animated, always within WhatsApp's size limit.
+- Remove a plain background, or let the built-in model cut out the person or object in a busy photo. It runs on your phone.
+- Add a white or coloured outline, a shadow, a shape (circle, rounded square, heart) and your own text.
+- Touch up any picture in the editor: erase, paint back what was cut, or draw, with undo.
+- Build packs of 3 to 30 stickers and add them to WhatsApp. Reorder, replace, edit, set emoji and move stickers between packs.
+- Import stickers you already have, including the ones you received in WhatsApp, and save your packs to your phone.
+- Telegram picture and video stickers, and the video for WhatsApp's stickers with sound.
+
+CONVERT
+- Images: JPG, PNG, WebP, TIFF, BMP and ICO, also from HEIC and AVIF. Quality, size in percent or exact pixels, crop with a box you drag, rotate and mirror. Location and camera data are removed. Convert many at once.
+- GIF: from videos or other GIFs. Frame rate, width, speed, crop, colours, repeat count, reverse or boomerang, and a time range.
+- Audio: MP3, M4A, AAC, OPUS, OGG, WAV, FLAC and ALAC, or the sound from a video. Bitrate, speed, time range, mono, even volume, and title, artist, album and year.
+- Video: MP4, MKV, MOV, AVI or WebM, up to 4K. Resolution, quality, frame rate, speed, crop, rotate, mirror, time range, and keep or remove the audio.
+- PDF: images to PDF; merge, split, extract, reorder, delete or rotate pages; pages to JPG or PNG; compress; watermark; add or remove a password.
+
+REPAIR
+Recover what still opens or plays from a damaged photo, video, song, PDF, ZIP or Office file.
 
 KEEPS WORKING IN THE BACKGROUND
-Long conversions keep running while you use other apps. The progress notification shows how far along the conversion is, and you can cancel it from there.
+Long conversions keep running while you use other apps. The progress notification shows how far along it is, and you can cancel it from there.
 
 GOOD TO KNOW
 - Compressing a PDF turns its pages into images to make the file smaller, so the text can no longer be selected.
-- Lower quality settings produce smaller files with less detail.
-- Conversions use FFmpeg, an open-source library. The full license notices are in Settings.
+- Lower quality settings give smaller files with less detail.
+- Conversions use FFmpeg, and the subject cut-out uses the U²-Netp model, both open source. The full license notices are in Settings.
 
 **Release notes (500):**
-New in 0.2.0: Repair tab for damaged files. Save results to any folder. Crop with a box you drag, exact pixel sizes, rotate and mirror. TIFF, ICO, AAC, OPUS, ALAC, MKV, MOV, AVI and 4K. Trim audio, video and GIFs. Audio tags, mono and volume leveling. GIF colors, reverse and boomerang. PDF passwords, watermarks, extract, reorder and rotate pages. Convert many files at once. Size estimate before converting. Very large photos are limited to 24 MP.
+Stickers got a big update: cut out the subject of any photo with a built-in offline model, an editor to erase, restore and draw, text, shapes and shadow. Manage packs: reorder, replace, edit, emoji, move between packs, import stickers (also the ones from WhatsApp) and save packs to your phone. Animated stickers now always fit WhatsApp's size limit, whatever the video.
 
 **Category:** Tools
 **Contact email:** altaga@protonmail.com
@@ -51,35 +62,46 @@ New in 0.2.0: Repair tab for damaged files. Save results to any folder. Crop wit
 Honvert: Convertidor offline
 
 **Descripción corta (80):**
-Convierte imágenes, GIF, audio, video y PDF sin conexión y sin anuncios.
+Convierte fotos, video, audio y PDF, crea stickers y repara archivos sin conexión
 
 **Descripción completa (4000):**
 
-Honvert convierte tus archivos directamente en tu teléfono: imágenes, GIF, audio, video y PDF. Todo se procesa en tu dispositivo.
+Honvert convierte, repara y hace stickers con tus archivos directamente en tu teléfono: imágenes, GIF, audio, video y PDF. Todo se procesa en tu dispositivo.
 
 TUS ARCHIVOS NUNCA SALEN DE TU TELÉFONO
 - La app no pide el permiso de Internet, así que no puede subir ni enviar tus archivos.
 - Sin cuentas, sin inicio de sesión, sin anuncios, sin rastreo y sin suscripciones.
 - Funciona sin conexión, en cualquier lugar.
 
-LO QUE PUEDES HACER
-- Imágenes: convierte entre JPG, PNG, WebP, TIFF, BMP e ICO, también desde HEIC y AVIF. Ajusta la calidad, cambia el tamaño por porcentaje o en píxeles exactos, recorta con un recuadro que arrastras, gira y voltea. Se quitan la ubicación y los datos de la cámara. Convierte muchas a la vez.
-- GIF: crea GIF a partir de videos o de otros GIF. Ajusta los fotogramas por segundo, el ancho, la velocidad, el recorte, los colores y las repeticiones, ponlo al revés o en bumerán, y corta un tramo.
-- Audio: convierte entre MP3, M4A, AAC, OPUS, OGG, WAV, FLAC y ALAC, o saca el sonido de un video. Ajusta la tasa de bits y la velocidad, corta un tramo, pasa a mono, iguala el volumen y edita título, artista, álbum y año.
-- Video: convierte a MP4, MKV, MOV, AVI o WebM, hasta 4K. Elige la resolución, la calidad, los fotogramas por segundo y la velocidad, recorta con un recuadro, gira, voltea, corta un tramo y conserva o quita el audio.
-- Stickers: convierte fotos, GIF y videos cortos en stickers para WhatsApp (fijos o animados, paquetes de 3 a 30 con un toque), Telegram (imágenes y stickers de video) y otras apps de stickers, con el contorno blanco recomendado. También prepara el video para los nuevos stickers con sonido de WhatsApp. WAStickerApps
-- PDF: convierte imágenes en PDF, une, divide, extrae, reordena, borra o gira páginas, exporta páginas como JPG o PNG, comprime, añade marca de agua y pon o quita contraseña.
+STICKERS PARA WHATSAPP, TELEGRAM Y MÁS
+- Convierte fotos, GIF y videos cortos en stickers fijos o animados, siempre dentro del límite de tamaño de WhatsApp.
+- Quita un fondo liso, o deja que el modelo integrado recorte a la persona u objeto de una foto con fondo complicado. Funciona en tu teléfono.
+- Añade contorno blanco o de color, sombra, forma (círculo, cuadrado redondeado, corazón) y tu propio texto.
+- Retoca cualquier imagen en el editor: borra, recupera lo que se recortó de más o dibuja, con deshacer.
+- Arma paquetes de 3 a 30 stickers y agrégalos a WhatsApp. Reordena, reemplaza, edita, elige emojis y mueve stickers entre paquetes.
+- Importa stickers que ya tienes, también los que recibiste en WhatsApp, y guarda tus paquetes en el teléfono.
+- Stickers de imagen y de video para Telegram, y el video para los stickers con sonido de WhatsApp.
+
+CONVIERTE
+- Imágenes: JPG, PNG, WebP, TIFF, BMP e ICO, también desde HEIC y AVIF. Calidad, tamaño en porcentaje o en píxeles exactos, recorte con un recuadro que arrastras, girar y voltear. Se quitan la ubicación y los datos de la cámara. Muchas a la vez.
+- GIF: desde videos u otros GIF. Fotogramas por segundo, ancho, velocidad, recorte, colores, repeticiones, al revés o en bumerán, y un tramo.
+- Audio: MP3, M4A, AAC, OPUS, OGG, WAV, FLAC y ALAC, o el sonido de un video. Tasa de bits, velocidad, tramo, mono, volumen igualado, y título, artista, álbum y año.
+- Video: MP4, MKV, MOV, AVI o WebM, hasta 4K. Resolución, calidad, fotogramas por segundo, velocidad, recorte, girar, voltear, tramo, y conservar o quitar el audio.
+- PDF: imágenes a PDF; une, divide, extrae, reordena, borra o gira páginas; páginas a JPG o PNG; comprime; marca de agua; pon o quita contraseña.
+
+REPARA
+Recupera lo que todavía abre o se reproduce de una foto, video, canción, PDF, ZIP o archivo de Office dañado.
 
 SIGUE TRABAJANDO EN SEGUNDO PLANO
-Las conversiones largas siguen en marcha mientras usas otras apps. La notificación de progreso muestra cuánto falta, y desde ahí puedes cancelarla.
+Las conversiones largas siguen mientras usas otras apps. La notificación de progreso muestra cuánto falta, y desde ahí puedes cancelarla.
 
 A TENER EN CUENTA
-- Al comprimir un PDF, sus páginas se convierten en imágenes para que el archivo pese menos, así que el texto ya no se puede seleccionar.
+- Al comprimir un PDF, sus páginas se convierten en imágenes para que pese menos, así que el texto ya no se puede seleccionar.
 - Con calidades más bajas, los archivos pesan menos pero tienen menos detalle.
-- Las conversiones usan FFmpeg, una biblioteca de código abierto. Los avisos completos de licencia están en Ajustes.
+- Las conversiones usan FFmpeg, y el recorte del sujeto usa el modelo U²-Netp, ambos de código abierto. Los avisos completos de licencia están en Ajustes.
 
 **Notas de la versión (500):**
-Novedades 0.2.0: pestaña Reparar. Guarda en la carpeta que elijas. Recorte con recuadro, tamaño en píxeles, girar y voltear. TIFF, ICO, AAC, OPUS, ALAC, MKV, MOV, AVI y 4K. Corta audio, video y GIF. Etiquetas de audio, mono y volumen igualado. GIF con colores, al revés y bumerán. PDF con contraseña, marca de agua, extraer, ordenar y girar páginas. Varios archivos a la vez. Tamaño estimado. Fotos enormes limitadas a 24 MP.
+Gran actualización de stickers: recorta el sujeto de cualquier foto con un modelo integrado sin conexión, editor para borrar, recuperar y dibujar, texto, formas y sombra. Administra paquetes: reordena, reemplaza, edita, emojis, mueve entre paquetes, importa stickers (también los de WhatsApp) y guarda paquetes en el teléfono. Los stickers animados ahora siempre caben en el límite de WhatsApp, sea cual sea el video.
 
 **Categoría:** Herramientas
 **Correo de contacto:** altaga@protonmail.com
